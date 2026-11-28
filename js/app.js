@@ -110,6 +110,7 @@
     var today = D.today();
     if (date === today) return 'Today';
     if (date === D.addDays(today, -1)) return 'Yesterday';
+    if (date === D.addDays(today, 1)) return 'Tomorrow';
     return WEEK_NAMES[D.weekdayOf(date)] + ' ' + date;
   }
 
@@ -146,6 +147,16 @@
     var list = $('today-list');
     list.innerHTML = '';
     $('day-label').textContent = dayHeading(date);
+    var note = $('readonly-note');
+    if (D.isEditable(date, D.today())) {
+      note.hidden = true;
+      note.textContent = '';
+    } else {
+      note.textContent = date > D.today()
+        ? "Future days can't be marked yet."
+        : "Past days can't be edited.";
+      note.hidden = false;
+    }
     renderStrip();
 
     var due = state.items.filter(function (i) { return S.isDue(i, date); });
