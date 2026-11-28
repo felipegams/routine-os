@@ -22,8 +22,11 @@
   color-scheme: light dark;
 }
 
+/* System: no data-theme attribute. The Dark tokens below are written twice
+   (here and in :root[data-theme="dark"]). Keep the two copies identical and in
+   the same order; a browser test compares them. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     --bg: #121417;
     --fg: #e8ebf0;
     --muted: #9aa3b2;
@@ -39,6 +42,44 @@
     --skip-fg: #0b1220;
     --danger: #ff7a70;
   }
+}
+
+/* Light, fixed by the attribute, whatever the OS says. */
+:root[data-theme="light"] {
+  --bg: #f6f7f9;
+  --fg: #1d2330;
+  --muted: #5b6475;
+  --card: #ffffff;
+  --line: #d9dde6;
+  --accent: #2f6fed;
+  --accent-fg: #ffffff;
+  --done: #1f7a43;
+  --miss: #b4410e;
+  --skip: #5b6475;
+  --done-fg: #ffffff;
+  --miss-fg: #ffffff;
+  --skip-fg: #ffffff;
+  --danger: #b42318;
+  color-scheme: light;
+}
+
+/* Dark, fixed by the attribute, whatever the OS says. */
+:root[data-theme="dark"] {
+  --bg: #121417;
+  --fg: #e8ebf0;
+  --muted: #9aa3b2;
+  --card: #1c2026;
+  --line: #2e3440;
+  --accent: #6d9cff;
+  --accent-fg: #0b1220;
+  --done: #3ccb7f;
+  --miss: #ff8a5c;
+  --skip: #9aa3b2;
+  --done-fg: #0b1220;
+  --miss-fg: #0b1220;
+  --skip-fg: #0b1220;
+  --danger: #ff7a70;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }

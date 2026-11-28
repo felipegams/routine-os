@@ -7,6 +7,7 @@
 //
 // Usage: node scripts/browser-tests.js
 
+const fs = require('fs');
 const path = require('path');
 const { firefox } = require('playwright');
 
@@ -214,6 +215,69 @@ async function main() {
           `fg ${colours.fg} on bg ${colours.bg}`);
       }
       await context.close();
+    }
+
+    // 6. Theme structure: System follows the OS, Light and Dark ignore it.
+    {
+      const LIGHT_BG = 'rgb(246, 247, 249)';
+      const DARK_BG = 'rgb(18, 20, 23)';
+      const cases = [
+        { os: 'light', attr: null, expected: LIGHT_BG },
+        { os: 'dark', attr: null, expected: DARK_BG },
+        { os: 'light', attr: 'light', expected: LIGHT_BG },
+        { os: 'dark', attr: 'light', expected: LIGHT_BG },
+        { os: 'light', attr: 'dark', expected: DARK_BG },
+        { os: 'dark', attr: 'dark', expected: DARK_BG },
+      ];
+      for (const c of cases) {
+        const context = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: c.os });
+        const page = await context.newPage();
+        await page.goto(pageUrl('index.html'));
+        await page.evaluate((attr) => {
+          if (attr) document.documentElement.setAttribute('data-theme', attr);
+          else document.documentElement.removeAttribute('data-theme');
+        }, c.attr);
+        const got = await page.evaluate(() => {
+          const probe = document.createElement('div');
+          probe.style.backgroundColor = getComputedStyle(document.documentElement).getPropertyValue('--bg');
+          document.body.appendChild(probe);
+          const token = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return { token, body: getComputedStyle(document.body).backgroundColor };
+        });
+        const name = `theme: OS ${c.os}, ${c.attr ? 'data-theme=' + c.attr : 'no attribute'}`;
+        record(`${name}: --bg is ${c.expected}`, got.token === c.expected, JSON.stringify(got));
+        record(`${name}: body background is ${c.expected}`, got.body === c.expected, JSON.stringify(got));
+        await context.close();
+      }
+
+      // The Dark tokens are written twice. Compare every property the System dark block sets.
+      const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
+      const block = css.match(/:root:not\(\[data-theme\]\)\s*\{([^}]*)\}/);
+      const props = block ? [...block[1].matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]) : [];
+      record('theme: found the Dark tokens in the System block', props.length > 0, 'no properties parsed');
+      const readTokens = async (attr) => {
+        const context = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: 'dark' });
+        const page = await context.newPage();
+        await page.goto(pageUrl('index.html'));
+        const values = await page.evaluate(({ attr, props }) => {
+          if (attr) document.documentElement.setAttribute('data-theme', attr);
+          else document.documentElement.removeAttribute('data-theme');
+          const cs = getComputedStyle(document.documentElement);
+          const out = {};
+          for (const p of props) out[p] = cs.getPropertyValue(p).trim();
+          return out;
+        }, { attr, props });
+        await context.close();
+        return values;
+      };
+      const systemDark = await readTokens(null);
+      const explicitDark = await readTokens('dark');
+      const light = await readTokens('light');
+      const same = props.length > 0 && props.every((p) => systemDark[p] && systemDark[p] === explicitDark[p]);
+      record('theme: Dark tokens equal the System dark tokens', same,
+        JSON.stringify({ systemDark, explicitDark }));
+      record('theme: the Dark tokens differ from the Light tokens', props.some((p) => light[p] !== explicitDark[p]));
     }
   } finally {
     await browser.close();
