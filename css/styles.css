@@ -1,3 +1,23 @@
+/* Solarized palette by Ethan Schoonover, MIT licence, https://ethanschoonover.com/solarized/ (values used with credit). */
+:root {
+  --sol-base03: #002b36;
+  --sol-base02: #073642;
+  --sol-base01: #586e75;
+  --sol-base00: #657b83;
+  --sol-base0: #839496;
+  --sol-base1: #93a1a1;
+  --sol-base2: #eee8d5;
+  --sol-base3: #fdf6e3;
+  --sol-yellow: #b58900;
+  --sol-orange: #cb4b16;
+  --sol-red: #dc322f;
+  --sol-magenta: #d33682;
+  --sol-violet: #6c71c4;
+  --sol-blue: #268bd2;
+  --sol-cyan: #2aa198;
+  --sol-green: #859900;
+}
+
 /* Mobile-first. Colors are tokens so dark mode only redefines them. */
 
 /* The hidden attribute must win over component display rules (for example .field). */
@@ -80,6 +100,29 @@
   --skip-fg: #0b1220;
   --danger: #ff7a70;
   color-scheme: dark;
+}
+
+/* Solarized Light, fixed by the attribute, whatever the OS says.
+   Contrast ratios below are measured against the pair each token sits on. */
+:root[data-theme="solarized-light"] {
+  --bg: var(--sol-base2);
+  --card: var(--sol-base3);
+  --fg: var(--sol-base02);
+  /* Adjusted from base01 (#586e75): it measures 4.39:1 on base2, below 4.5:1. #4f6369 measures 5.16:1 on base2. */
+  --muted: #4f6369;
+  --line: var(--sol-base1);
+  /* Adjusted from the Solarized blue (#268bd2): it measures 3.41:1 with base3 text, below 4.5:1. #1f6fa8 measures 5.00:1 with base3 text. */
+  --accent: #1f6fa8;
+  --accent-fg: var(--sol-base3);
+  --done: var(--sol-green);
+  --done-fg: var(--sol-base03);
+  --miss: var(--sol-orange);
+  --miss-fg: #ffffff;
+  --skip: var(--sol-base01);
+  --skip-fg: var(--sol-base3);
+  /* Adjusted from the Solarized red (#dc322f): it measures 3.77:1 on base2, below 4.5:1. #b8282a measures 5.08:1 on base2. */
+  --danger: #b8282a;
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }

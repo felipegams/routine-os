@@ -177,12 +177,19 @@ async function main() {
       await context.close();
     }
 
-    // 5. Contrast: the text pairs meet WCAG AA (4.5:1) in Light and Dark.
-    for (const scheme of ['light', 'dark']) {
-      const label = scheme === 'light' ? 'Light' : 'Dark';
-      const context = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: scheme });
+    // 5. Contrast: the text pairs meet WCAG AA (4.5:1) in Light, Dark and Solarized Light.
+    for (const c of [
+      { label: 'Light', scheme: 'light', attr: null },
+      { label: 'Dark', scheme: 'dark', attr: null },
+      { label: 'Solarized Light', scheme: 'light', attr: 'solarized-light' },
+    ]) {
+      const { label } = c;
+      const context = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: c.scheme });
       const page = await context.newPage();
       await page.goto(pageUrl('index.html'));
+      if (c.attr) {
+        await page.evaluate((attr) => document.documentElement.setAttribute('data-theme', attr), c.attr);
+      }
       await saveRoutine(page, 'Contrast check', 'daily');
       // Routines is a toggle: press it again to return to the Days view.
       if (await page.isVisible('#view-items')) {
@@ -228,6 +235,8 @@ async function main() {
         { os: 'dark', attr: 'light', expected: LIGHT_BG },
         { os: 'light', attr: 'dark', expected: DARK_BG },
         { os: 'dark', attr: 'dark', expected: DARK_BG },
+        { os: 'light', attr: 'solarized-light', expected: 'rgb(238, 232, 213)' },
+        { os: 'dark', attr: 'solarized-light', expected: 'rgb(238, 232, 213)' },
       ];
       for (const c of cases) {
         const context = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: c.os });
