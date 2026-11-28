@@ -395,6 +395,203 @@ async function main() {
       record('theme switch: no page errors', errors.length === 0, errors.join('; '));
       await context.close();
     }
+
+    // 9. Page width: the --page-max token gives the same widths at 360px as before it was added.
+    {
+      const { context, page } = await newPage(browser);
+      const maxWidth = await page.$eval('main', (el) => getComputedStyle(el).maxWidth);
+      record('page width: main max-width is 640px at 360px', maxWidth === '640px', maxWidth);
+      await page.click('#theme-btn');
+      const panelRight = await page.$eval('#theme-panel', (el) => el.getBoundingClientRect().right);
+      record('page width: theme panel right edge is 344px at 360px', panelRight === 344, String(panelRight));
+      await context.close();
+    }
+
+    // 10. Tablet layout at 768px: no horizontal scroll, one header row, edges line up, 44px theme button.
+    {
+      const context = await browser.newContext({ viewport: { width: 768, height: 800 } });
+      const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', (err) => errors.push(err.message));
+      await page.goto(pageUrl('index.html'));
+      await saveRoutine(page, 'Tablet check', 'daily');
+      // Routines is a toggle: press it again to return to the Days view.
+      if (await page.isVisible('#view-items')) {
+        await page.click('#tab-items');
+      }
+      const noScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+      record('tablet 768: no horizontal scroll in the Days view', await noScroll());
+      await page.click('#tab-items');
+      record('tablet 768: no horizontal scroll in the Routines view', await noScroll());
+      await openNewRoutine(page);
+      record('tablet 768: no horizontal scroll in the form view', await noScroll());
+
+      // Reloading returns to the Days view. Open the theme panel to measure it.
+      await page.goto(pageUrl('index.html'));
+      await page.click('#theme-btn');
+      record('tablet 768: no horizontal scroll with the theme panel open', await noScroll());
+
+      const layout = await page.evaluate(() => {
+        const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+        const title = box('.app-header h1');
+        const theme = box('#theme-btn');
+        const tab = box('#tab-items');
+        const centre = (r) => r.top + r.height / 2;
+        const header = { left: title.left, right: tab.right };
+        const main = { left: box('#day-strip').left, right: box('#day-strip').right };
+        const panel = { left: box('#theme-panel').left, right: box('#theme-panel').right };
+        return {
+          centres: [centre(title), centre(theme), centre(tab)],
+          themeWidth: theme.width,
+          themeHeight: theme.height,
+          header,
+          main,
+          panel,
+        };
+      });
+      const spread = (values) => Math.max(...values) - Math.min(...values);
+      const centreSpread = spread(layout.centres);
+      record('tablet 768: header items share one row (centres within 2px)', centreSpread <= 2,
+        JSON.stringify(layout.centres));
+      record('tablet 768: theme button is at least 44x44',
+        layout.themeWidth >= 44 && layout.themeHeight >= 44, `${layout.themeWidth}x${layout.themeHeight}`);
+      const lefts = [layout.header.left, layout.main.left, layout.panel.left];
+      const rights = [layout.header.right, layout.main.right, layout.panel.right];
+      record('tablet 768: left edges of header, main and theme panel within 1px', spread(lefts) <= 1,
+        JSON.stringify(layout));
+      record('tablet 768: right edges of header, main and theme panel within 1px', spread(rights) <= 1,
+        JSON.stringify(layout));
+      record('tablet 768: no page errors', errors.length === 0, errors.join('; '));
+      await context.close();
+    }
+
+    // 11. Desktop layout at 1280px: no overflow, two-column lists, capped form, edges line up, data untouched.
+    {
+      const context = await browser.newContext({ viewport: { width: 360, height: 800 } });
+      const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', (err) => errors.push(err.message));
+      await page.goto(pageUrl('index.html'));
+      for (const name of ['Desk one', 'Desk two', 'Desk three']) {
+        await saveRoutine(page, name, 'daily');
+      }
+      await page.evaluate(() => localStorage.setItem('routine-os:theme', 'dark'));
+      await page.goto(pageUrl('index.html'));
+      const snapshot = () => page.evaluate(() => [localStorage.getItem('routine-os:v1'), localStorage.getItem('routine-os:theme')]);
+      const before = await snapshot();
+      await page.setViewportSize({ width: 1280, height: 800 });
+
+      const noScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+      record('desktop 1280: no horizontal scroll in the Days view', await noScroll());
+      const lefts2 = await page.$$eval('#today-list .item', (els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+      const distinct = [...new Set(lefts2)];
+      record('desktop 1280: Today list has two columns', lefts2.length === 3 && distinct.length === 2, JSON.stringify(lefts2));
+
+      await page.click('#theme-btn');
+      record('desktop 1280: no horizontal scroll with the theme panel open', await noScroll());
+      const layout = await page.evaluate(() => {
+        const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+        const theme = box('#theme-btn');
+        return {
+          themeWidth: theme.width,
+          themeHeight: theme.height,
+          header: { left: box('.app-header h1').left, right: box('#tab-items').right },
+          main: { left: box('#day-strip').left, right: box('#day-strip').right },
+          panel: { left: box('#theme-panel').left, right: box('#theme-panel').right },
+        };
+      });
+      const spread = (values) => Math.max(...values) - Math.min(...values);
+      record('desktop 1280: theme button is at least 44x44',
+        layout.themeWidth >= 44 && layout.themeHeight >= 44, `${layout.themeWidth}x${layout.themeHeight}`);
+      record('desktop 1280: left edges of header, main and theme panel within 1px',
+        spread([layout.header.left, layout.main.left, layout.panel.left]) <= 1, JSON.stringify(layout));
+      record('desktop 1280: right edges of header, main and theme panel within 1px',
+        spread([layout.header.right, layout.main.right, layout.panel.right]) <= 1, JSON.stringify(layout));
+      await page.keyboard.press('Escape');
+
+      await page.click('#tab-items');
+      record('desktop 1280: no horizontal scroll in the Routines view', await noScroll());
+      await openNewRoutine(page);
+      record('desktop 1280: no horizontal scroll in the form view', await noScroll());
+      const formWidth = await page.evaluate(() => document.querySelector('#form-section').getBoundingClientRect().width);
+      record('desktop 1280: form section is at most 560px wide', formWidth <= 560, String(formWidth));
+
+      await page.setViewportSize({ width: 360, height: 800 });
+      const after = await snapshot();
+      record('desktop 1280: stored data is byte-identical after resizing 360 -> 1280 -> 360',
+        before[0] !== null && before[0] === after[0] && before[1] === after[1], 'data or theme changed');
+      record('desktop 1280: no page errors', errors.length === 0, errors.join('; '));
+      await context.close();
+    }
+
+    // 12. Cross-width guards: the same checks at 360, 768 and 1280px. Tap targets, no horizontal
+    //     scroll in every view, stored keys unchanged across resizes, no page errors.
+    for (const width of [360, 768, 1280]) {
+      const tag = `cross-width guards ${width}px`;
+      const context = await browser.newContext({ viewport: { width, height: 800 } });
+      const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', (err) => errors.push(err.message));
+      await page.goto(pageUrl('index.html'));
+      await saveRoutine(page, 'Guard check', 'daily');
+      await page.evaluate(() => localStorage.setItem('routine-os:theme', 'dark'));
+      await page.goto(pageUrl('index.html'));
+      const snapshot = () => page.evaluate(() => [localStorage.getItem('routine-os:v1'), localStorage.getItem('routine-os:theme')]);
+      const before = await snapshot();
+
+      const noScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+      // Sizes of every rendered button, .file-label and summary. Elements that are hidden are skipped.
+      const tapTargets = () => page.evaluate(() => {
+        const shown = [...document.querySelectorAll('button, .file-label, summary')]
+          .filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden');
+        const sizes = shown.map((el) => {
+          const r = el.getBoundingClientRect();
+          const id = el.id ? '#' + el.id : el.tagName.toLowerCase();
+          const text = (el.getAttribute('aria-label') || el.textContent).trim().slice(0, 30);
+          return { element: id + ' "' + text + '"', width: r.width, height: r.height };
+        });
+        return { checked: sizes.length, small: sizes.filter((s) => s.width < 44 || s.height < 44) };
+      });
+      const checkTargets = async (view) => {
+        const { checked, small } = await tapTargets();
+        record(`${tag}: buttons, file labels and summaries are 44x44 in ${view}`,
+          checked > 0 && small.length === 0, checked === 0 ? 'no elements found' : JSON.stringify(small));
+      };
+      const checkScroll = async (view) => {
+        record(`${tag}: no horizontal scroll in ${view}`, await noScroll());
+      };
+
+      // Days view.
+      await checkTargets('the Days view');
+      await checkScroll('the Days view');
+
+      // Routines view.
+      await page.click('#tab-items');
+      await checkTargets('the Routines view');
+      await checkScroll('the Routines view');
+
+      // Form view (New routine).
+      await openNewRoutine(page);
+      await checkTargets('the form');
+      await checkScroll('the form');
+
+      // Reloading returns to the Days view. Open the theme panel there.
+      await page.goto(pageUrl('index.html'));
+      await page.click('#theme-btn');
+      await checkTargets('the Days view with the theme panel open');
+      await checkScroll('the Days view with the theme panel open');
+
+      // Resize through all three widths, then back to this one, and compare the stored keys.
+      for (const w of [360, 768, 1280, width]) {
+        await page.setViewportSize({ width: w, height: 800 });
+      }
+      const after = await snapshot();
+      record(`${tag}: routine-os:v1 and routine-os:theme are byte-identical`,
+        before[0] !== null && before[1] !== null && before[0] === after[0] && before[1] === after[1],
+        'data or theme changed');
+      record(`${tag}: no page errors`, errors.length === 0, errors.join('; '));
+      await context.close();
+    }
   } finally {
     await browser.close();
   }

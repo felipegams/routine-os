@@ -39,6 +39,7 @@
   --skip-fg: #ffffff;
   --danger: #b42318;
   --radius: 12px;
+  --page-max: 640px;
   color-scheme: light dark;
 }
 
@@ -171,7 +172,7 @@ h2 { font-size: 1.15rem; }
 
 .app-header {
   padding: 16px 16px 8px;
-  max-width: 640px;
+  max-width: var(--page-max);
   margin: 0 auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -190,7 +191,7 @@ h2 { font-size: 1.15rem; }
 
 main {
   padding: 8px 16px 32px;
-  max-width: 640px;
+  max-width: var(--page-max);
   margin: 0 auto;
 }
 
@@ -235,7 +236,7 @@ main {
 /* The frame is on the panel, not the fieldset: a fieldset's border cuts through its legend. */
 .theme-panel {
   width: calc(100% - 32px);
-  max-width: 608px;
+  max-width: calc(var(--page-max) - 32px);
   margin: 0 auto 8px;
   padding: 8px 12px;
   border: 1px solid var(--line);
@@ -268,7 +269,8 @@ main {
 .day-strip {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  /* 2px keeps seven chips at 44px or more at 360px (tap target minimum). */
+  gap: 2px;
   margin-bottom: 12px;
 }
 
@@ -467,3 +469,45 @@ input, select {
 
 .backup { border-top: 1px solid var(--line); padding-top: 16px; }
 .backup p { margin: 8px 0; }
+
+/* Tablet: a wider page with 24px gutters, and a slightly larger day strip. Columns stay the same. */
+@media (min-width: 768px) {
+  :root {
+    --page-max: 720px;
+  }
+  .app-header,
+  main {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+  /* 48px = the 24px gutter on each side, so the panel lines up with the header and main content. */
+  .theme-panel {
+    max-width: calc(var(--page-max) - 48px);
+  }
+  .day-strip {
+    gap: 6px;
+  }
+  .day-chip {
+    font-size: 0.85rem;
+  }
+}
+
+/* Desktop: a wider page, two-column routine lists, and forms capped at a readable width. */
+@media (min-width: 1024px) {
+  :root {
+    --page-max: 1040px;
+  }
+  /* The tablet panel rule uses var(--page-max), so it already follows the new width. */
+  #today-list,
+  #items-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .list > .empty {
+    grid-column: 1 / -1;
+  }
+  #form-section,
+  .archived,
+  .backup {
+    max-width: 560px;
+  }
+}
