@@ -1,4 +1,8 @@
 /* Mobile-first. Colors are tokens so dark mode only redefines them. */
+
+/* The hidden attribute must win over component display rules (for example .field). */
+[hidden] { display: none !important; }
+
 :root {
   --bg: #f6f7f9;
   --fg: #1d2330;
@@ -163,15 +167,21 @@ section { margin-bottom: 24px; }
   gap: 8px;
 }
 
+/* Name and frequency on the left, marks on the right, on the same row. */
 .item {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
 }
 
-.item-name { font-weight: 600; overflow-wrap: anywhere; }
-.item-meta { color: var(--muted); font-size: 0.9rem; margin-bottom: 8px; }
+.item-name { grid-column: 1; grid-row: 1; font-weight: 600; overflow-wrap: anywhere; }
+.item-meta { grid-column: 1; grid-row: 2; color: var(--muted); font-size: 0.9rem; }
+.item > .marks { grid-column: 2; grid-row: 1 / span 2; }
 
 .empty, .muted { color: var(--muted); }
 .empty { padding: 12px 0; }
