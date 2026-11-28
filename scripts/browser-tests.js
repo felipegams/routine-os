@@ -464,6 +464,65 @@ async function main() {
       record('tablet 768: no page errors', errors.length === 0, errors.join('; '));
       await context.close();
     }
+
+    // 11. Desktop layout at 1280px: no overflow, two-column lists, capped form, edges line up, data untouched.
+    {
+      const context = await browser.newContext({ viewport: { width: 360, height: 800 } });
+      const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', (err) => errors.push(err.message));
+      await page.goto(pageUrl('index.html'));
+      for (const name of ['Desk one', 'Desk two', 'Desk three']) {
+        await saveRoutine(page, name, 'daily');
+      }
+      await page.evaluate(() => localStorage.setItem('routine-os:theme', 'dark'));
+      await page.goto(pageUrl('index.html'));
+      const snapshot = () => page.evaluate(() => [localStorage.getItem('routine-os:v1'), localStorage.getItem('routine-os:theme')]);
+      const before = await snapshot();
+      await page.setViewportSize({ width: 1280, height: 800 });
+
+      const noScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+      record('desktop 1280: no horizontal scroll in the Days view', await noScroll());
+      const lefts2 = await page.$$eval('#today-list .item', (els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+      const distinct = [...new Set(lefts2)];
+      record('desktop 1280: Today list has two columns', lefts2.length === 3 && distinct.length === 2, JSON.stringify(lefts2));
+
+      await page.click('#theme-btn');
+      record('desktop 1280: no horizontal scroll with the theme panel open', await noScroll());
+      const layout = await page.evaluate(() => {
+        const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+        const theme = box('#theme-btn');
+        return {
+          themeWidth: theme.width,
+          themeHeight: theme.height,
+          header: { left: box('.app-header h1').left, right: box('#tab-items').right },
+          main: { left: box('#day-strip').left, right: box('#day-strip').right },
+          panel: { left: box('#theme-panel').left, right: box('#theme-panel').right },
+        };
+      });
+      const spread = (values) => Math.max(...values) - Math.min(...values);
+      record('desktop 1280: theme button is at least 44x44',
+        layout.themeWidth >= 44 && layout.themeHeight >= 44, `${layout.themeWidth}x${layout.themeHeight}`);
+      record('desktop 1280: left edges of header, main and theme panel within 1px',
+        spread([layout.header.left, layout.main.left, layout.panel.left]) <= 1, JSON.stringify(layout));
+      record('desktop 1280: right edges of header, main and theme panel within 1px',
+        spread([layout.header.right, layout.main.right, layout.panel.right]) <= 1, JSON.stringify(layout));
+      await page.keyboard.press('Escape');
+
+      await page.click('#tab-items');
+      record('desktop 1280: no horizontal scroll in the Routines view', await noScroll());
+      await openNewRoutine(page);
+      record('desktop 1280: no horizontal scroll in the form view', await noScroll());
+      const formWidth = await page.evaluate(() => document.querySelector('#form-section').getBoundingClientRect().width);
+      record('desktop 1280: form section is at most 560px wide', formWidth <= 560, String(formWidth));
+
+      await page.setViewportSize({ width: 360, height: 800 });
+      const after = await snapshot();
+      record('desktop 1280: stored data is byte-identical after resizing 360 -> 1280 -> 360',
+        before[0] !== null && before[0] === after[0] && before[1] === after[1], 'data or theme changed');
+      record('desktop 1280: no page errors', errors.length === 0, errors.join('; '));
+      await context.close();
+    }
   } finally {
     await browser.close();
   }
