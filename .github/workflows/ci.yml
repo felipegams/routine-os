@@ -27,3 +27,23 @@ jobs:
           for f in js/*.js; do
             node --check "$f"
           done
+
+  browser-tests:
+    name: Browser tests (Firefox)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # Playwright is a CI-only tool. It is installed without saving, so the
+      # app itself keeps zero dependencies and no package.json.
+      - name: Install Playwright and Firefox
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps firefox
+
+      - name: Run browser tests
+        run: node scripts/browser-tests.js
