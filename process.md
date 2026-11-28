@@ -33,7 +33,7 @@ One person holds all four gates for now.
 
 ## Versioning
 
-- The version lives in the `VERSION` file at the repository root, in semantic form (`MAJOR.MINOR.PATCH`). The current version is `0.3.0`.
+- The version lives in the `VERSION` file at the repository root, in semantic form (`MAJOR.MINOR.PATCH`). The current version is `0.4.0`.
 - Workflows 02 and 07 require a patch bump in every fix and hotfix commit: increase the last number in `VERSION` in the same commit.
 - Features bump the minor version and reset the patch to 0. Breaking changes to the stored data bump the major version.
 
