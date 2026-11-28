@@ -279,6 +279,26 @@ async function main() {
         JSON.stringify({ systemDark, explicitDark }));
       record('theme: the Dark tokens differ from the Light tokens', props.some((p) => light[p] !== explicitDark[p]));
     }
+
+    // 7. Theme module: the stored theme is applied at domcontentloaded, before first paint.
+    {
+      const cases = [
+        { name: 'dark under an OS light scheme', os: 'light', stored: 'dark', expected: 'dark' },
+        { name: 'light under an OS dark scheme', os: 'dark', stored: 'light', expected: 'light' },
+        { name: 'no stored key leaves data-theme absent', os: 'dark', stored: null, expected: null },
+      ];
+      for (const c of cases) {
+        const context = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: c.os });
+        const page = await context.newPage();
+        if (c.stored) {
+          await page.addInitScript((v) => { window.localStorage.setItem('routine-os:theme', v); }, c.stored);
+        }
+        await page.goto(pageUrl('index.html'), { waitUntil: 'domcontentloaded' });
+        const attr = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+        record('theme module: ' + c.name, attr === c.expected, 'got ' + attr);
+        await context.close();
+      }
+    }
   } finally {
     await browser.close();
   }

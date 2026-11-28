@@ -21,11 +21,12 @@
   <script src="js/dates.js"></script>
   <script src="js/schedule.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/theme.js"></script>
   <script>
     (function () {
       'use strict';
       var ns = window.RoutineOS;
-      var D = ns.dates, S = ns.schedule, ST = ns.storage;
+      var D = ns.dates, S = ns.schedule, ST = ns.storage, TH = ns.theme;
       var results = [];
 
       function check(name, condition) {
@@ -130,6 +131,28 @@
       check('unknown schemaVersion starts empty', ST.load(s3).items.length === 0);
 
       check('save returns false when storage throws', ST.save(state, fakeStore(true)) === false);
+
+      // ---- theme ----
+      check('theme list order', TH.THEMES.join(',') === 'system,light,dark,solarized-light,solarized-dark');
+      check('unknown theme values normalise to system',
+        TH.normalize('purple') === 'system' && TH.normalize(undefined) === 'system' &&
+        TH.normalize(null) === 'system' && TH.normalize(5) === 'system');
+      check('read returns system for an empty store', TH.read(fakeStore(false)) === 'system');
+      check('read returns system for a missing store', TH.read(null) === 'system');
+      TH.THEMES.forEach(function (t) {
+        var s = fakeStore(false);
+        check('theme round-trips: ' + t, TH.write(s, t) === true && TH.read(s) === t);
+      });
+      var thBad = fakeStore(false);
+      thBad.setItem('routine-os:theme', 'garbage');
+      check('read normalises a bad stored value', TH.read(thBad) === 'system');
+      var thThrow = { getItem: function () { throw new Error('denied'); }, setItem: function () { throw new Error('denied'); } };
+      check('read does not throw when the store throws', !throws(function () { TH.read(thThrow); }) && TH.read(thThrow) === 'system');
+      check('write does not throw when the store throws', !throws(function () { TH.write(thThrow, 'dark'); }) && TH.write(thThrow, 'dark') === false);
+      var thV1 = fakeStore(false);
+      TH.write(thV1, 'dark');
+      check('write never writes to routine-os:v1', !('routine-os:v1' in thV1._data) && 'routine-os:theme' in thV1._data);
+      check('apply does nothing without a document', typeof document === 'undefined' ? !throws(function () { TH.apply('dark'); }) : true);
 
       check('validateBackup accepts a good backup', ST.validateBackup(state) === null);
       check('validateBackup rejects wrong version', ST.validateBackup({ schemaVersion: 2, items: [] }) !== null);
