@@ -178,6 +178,8 @@ h2 { font-size: 1.15rem; }
   align-items: center;
   column-gap: 8px;
 }
+/* The title's bottom margin would push its text above the centre line of the buttons. */
+.app-header h1 { margin: 0; }
 
 .banner {
   grid-column: 1 / -1;
