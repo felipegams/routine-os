@@ -16,8 +16,9 @@
   var state = ST.load();
   var currentView = 'today'; // 'today' | 'items' | 'form'
   var listView = 'today';    // the list view to return to after the form
-  var dayOffset = 0;         // 0 = today, -1 = yesterday
+  var selectedDate = D.today(); // the day shown in the Today view
   var editingId = null;
+  var formOpenedWith = '';   // form field values when the form was opened
   var lastDate = D.today();
 
   function $(id) {
@@ -53,7 +54,7 @@
   }
 
   function viewDate() {
-    return dayOffset === 0 ? D.today() : D.addDays(D.today(), -1);
+    return selectedDate;
   }
 
   function notice(msg) {
@@ -71,6 +72,7 @@
   // ---- Today view -------------------------------------------------------
 
   function setMark(item, date, status) {
+    if (!D.isEditable(date, D.today())) return;
     if (has(item.history, date) && item.history[date] === status) {
       delete item.history[date];
     } else {
@@ -82,32 +84,83 @@
 
   function todayRow(item, date) {
     var current = has(item.history, date) ? item.history[date] : null;
-    function markButton(status, label) {
-      return el('button', {
+    var editable = D.isEditable(date, D.today());
+    function markButton(status, label, symbol) {
+      var props = {
         type: 'button',
         className: 'mark mark-' + status,
         'aria-pressed': current === status,
-        text: label,
+        'aria-label': label,
+        title: label,
+        text: symbol,
         onclick: function () { setMark(item, date, status); }
-      });
+      };
+      if (!editable) props.disabled = 'disabled';  // el() sets attributes, so never pass false
+      return el('button', props);
     }
     return el('li', { className: 'item' }, [
       el('div', { className: 'item-name', text: item.name }),
       el('div', { className: 'item-meta', text: S.describeFrequency(item.frequency) }),
       el('div', { className: 'marks' }, [
-        markButton('done', 'Done'),
-        markButton('not_done', 'Not done'),
-        markButton('skipped', 'Skip')
+        markButton('done', 'Done', '✓︎'),
+        markButton('not_done', 'Not done', '✕︎'),
+        markButton('skipped', 'Skip', '↷︎')
       ])
     ]);
+  }
+
+  function dayHeading(date) {
+    var today = D.today();
+    if (date === today) return 'Today';
+    if (date === D.addDays(today, -1)) return 'Yesterday';
+    if (date === D.addDays(today, 1)) return 'Tomorrow';
+    return WEEK_NAMES[D.weekdayOf(date)] + ' ' + date;
+  }
+
+  function stripLabel(date) {
+    return WEEK_NAMES[D.weekdayOf(date)] + ' ' + Number(date.slice(8, 10));
+  }
+
+  function renderStrip() {
+    var strip = $('day-strip');
+    var today = D.today();
+    strip.innerHTML = '';
+    D.stripDays(D.addDays(today, 3), 7).forEach(function (date) {
+      var isDue = state.items.some(function (i) { return S.isDue(i, date); });
+      var classes = ['day-chip'];
+      if (date === today) classes.push('is-today');
+      if (!isDue) classes.push('is-muted');
+      strip.appendChild(el('button', {
+        type: 'button',
+        className: classes.join(' '),
+        'aria-pressed': date === selectedDate,
+        'aria-label': WEEK_NAMES[D.weekdayOf(date)] + ' ' + date,
+        text: stripLabel(date),
+        onclick: function () {
+          selectedDate = date;
+          renderToday();
+          renderStrip();
+        }
+      }));
+    });
   }
 
   function renderToday() {
     var date = viewDate();
     var list = $('today-list');
     list.innerHTML = '';
-    $('day-label').textContent = (dayOffset === 0 ? 'Today' : 'Yesterday') + ' · ' + date;
-    $('day-toggle').textContent = dayOffset === 0 ? 'Edit yesterday' : 'Back to today';
+    $('day-label').textContent = dayHeading(date);
+    var note = $('readonly-note');
+    if (D.isEditable(date, D.today())) {
+      note.hidden = true;
+      note.textContent = '';
+    } else {
+      note.textContent = date > D.today()
+        ? "Future days can't be marked yet."
+        : "Past days can't be edited.";
+      note.hidden = false;
+    }
+    renderStrip();
 
     var due = state.items.filter(function (i) { return S.isDue(i, date); });
     if (due.length === 0) {
@@ -218,6 +271,20 @@
     $('f-error').textContent = msg;
   }
 
+  function formValues() {
+    var weekdays = Array.prototype.map.call(
+      document.querySelectorAll('#f-weekdays input:checked'),
+      function (c) { return c.value; }
+    );
+    return JSON.stringify([
+      $('f-name').value,
+      $('f-type').value,
+      $('f-every').value,
+      $('f-start').value,
+      weekdays
+    ]);
+  }
+
   function openForm(item) {
     editingId = item ? item.id : null;
     listView = currentView === 'form' ? listView : currentView;
@@ -233,6 +300,7 @@
     });
     showFormError('');
     updateTypeFields();
+    formOpenedWith = formValues();
     showView('form');
     $('f-name').focus();
   }
@@ -347,8 +415,7 @@
     $('view-today').hidden = name !== 'today';
     $('view-items').hidden = name !== 'items';
     $('form-section').hidden = name !== 'form';
-    $('tab-today').setAttribute('aria-pressed', String(name === 'today'));
-    $('tab-items').setAttribute('aria-pressed', String(name === 'items'));
+    $('tab-items').setAttribute('aria-pressed', String(name === 'items' || name === 'form'));
     render();
   }
 
@@ -363,7 +430,8 @@
     var t = D.today();
     if (t !== lastDate) {
       lastDate = t;
-      dayOffset = 0;
+      selectedDate = t;
+      renderStrip();
     }
     if (currentView === 'form') {
       renderBanner();   // do not rebuild the form while the user is typing
@@ -374,15 +442,19 @@
 
   // ---- Wiring -----------------------------------------------------------
 
-  $('tab-today').addEventListener('click', function () {
-    dayOffset = 0;
-    showView('today');
-  });
-  $('tab-items').addEventListener('click', function () { showView('items'); });
-  $('day-toggle').addEventListener('click', function () {
-    dayOffset = dayOffset === 0 ? -1 : 0;
-    renderToday();
-  });
+  // Routines toggles between the Days view and the management view.
+  // From the form it goes to the Days view, after confirming if the form was edited.
+  function onToggleClick() {
+    if (currentView === 'form') {
+      if (formValues() !== formOpenedWith && !confirm('Discard unsaved changes?')) return;
+      editingId = null;
+      showView('today');
+      return;
+    }
+    showView(currentView === 'items' ? 'today' : 'items');
+  }
+
+  $('tab-items').addEventListener('click', onToggleClick);
   $('btn-new').addEventListener('click', function () { openForm(null); });
   $('f-type').addEventListener('change', updateTypeFields);
   $('f-cancel').addEventListener('click', closeForm);
