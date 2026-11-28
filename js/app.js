@@ -121,7 +121,7 @@
     var strip = $('day-strip');
     var today = D.today();
     strip.innerHTML = '';
-    D.stripDays(today, 7).forEach(function (date) {
+    D.stripDays(D.addDays(today, 3), 7).forEach(function (date) {
       var isDue = state.items.some(function (i) { return S.isDue(i, date); });
       var classes = ['day-chip'];
       if (date === today) classes.push('is-today');
