@@ -217,7 +217,16 @@ section { margin-bottom: 24px; }
   background: var(--card);
   color: var(--fg);
   border: 1px solid var(--line);
-  flex: 1 1 auto;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  line-height: 1;
 }
 .mark-done[aria-pressed="true"] { background: var(--done); border-color: var(--done); color: #fff; }
 .mark-not_done[aria-pressed="true"] { background: var(--miss); border-color: var(--miss); color: #fff; }

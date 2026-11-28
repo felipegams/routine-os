@@ -85,12 +85,14 @@
   function todayRow(item, date) {
     var current = has(item.history, date) ? item.history[date] : null;
     var editable = D.isEditable(date, D.today());
-    function markButton(status, label) {
+    function markButton(status, label, symbol) {
       var props = {
         type: 'button',
         className: 'mark mark-' + status,
         'aria-pressed': current === status,
-        text: label,
+        'aria-label': label,
+        title: label,
+        text: symbol,
         onclick: function () { setMark(item, date, status); }
       };
       if (!editable) props.disabled = 'disabled';  // el() sets attributes, so never pass false
@@ -100,9 +102,9 @@
       el('div', { className: 'item-name', text: item.name }),
       el('div', { className: 'item-meta', text: S.describeFrequency(item.frequency) }),
       el('div', { className: 'marks' }, [
-        markButton('done', 'Done'),
-        markButton('not_done', 'Not done'),
-        markButton('skipped', 'Skip')
+        markButton('done', 'Done', '✓︎'),
+        markButton('not_done', 'Not done', '✕︎'),
+        markButton('skipped', 'Skip', '↷︎')
       ])
     ]);
   }
