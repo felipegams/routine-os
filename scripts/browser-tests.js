@@ -177,11 +177,12 @@ async function main() {
       await context.close();
     }
 
-    // 5. Contrast: the text pairs meet WCAG AA (4.5:1) in Light, Dark and Solarized Light.
+    // 5. Contrast: the text pairs meet WCAG AA (4.5:1) in Light, Dark, Solarized Light and Solarized Dark.
     for (const c of [
       { label: 'Light', scheme: 'light', attr: null },
       { label: 'Dark', scheme: 'dark', attr: null },
       { label: 'Solarized Light', scheme: 'light', attr: 'solarized-light' },
+      { label: 'Solarized Dark', scheme: 'dark', attr: 'solarized-dark' },
     ]) {
       const { label } = c;
       const context = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: c.scheme });
@@ -237,6 +238,8 @@ async function main() {
         { os: 'dark', attr: 'dark', expected: DARK_BG },
         { os: 'light', attr: 'solarized-light', expected: 'rgb(238, 232, 213)' },
         { os: 'dark', attr: 'solarized-light', expected: 'rgb(238, 232, 213)' },
+        { os: 'light', attr: 'solarized-dark', expected: 'rgb(0, 43, 54)' },
+        { os: 'dark', attr: 'solarized-dark', expected: 'rgb(0, 43, 54)' },
       ];
       for (const c of cases) {
         const context = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: c.os });

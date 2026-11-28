@@ -125,6 +125,30 @@
   color-scheme: light;
 }
 
+/* Solarized Dark, fixed by the attribute, whatever the OS says.
+   Contrast ratios below are measured against the pair each token sits on. */
+:root[data-theme="solarized-dark"] {
+  --bg: var(--sol-base03);
+  --card: var(--sol-base02);
+  --fg: var(--sol-base1);
+  /* Adjusted from base0 (#839496): it measures 4.11:1 on base02, below 4.5:1. #8fa0a2 measures 4.78:1 on base02. */
+  --muted: #8fa0a2;
+  --line: var(--sol-base01);
+  /* Adjusted from the Solarized blue (#268bd2): it measures 4.08:1 with base03 text, below 4.5:1. #4ea0dc measures 5.28:1 with base03 text. */
+  --accent: #4ea0dc;
+  --accent-fg: var(--sol-base03);
+  --done: var(--sol-green);
+  --done-fg: var(--sol-base03);
+  /* Adjusted from the Solarized orange (#cb4b16): it measures 3.26:1 with base03 text, below 4.5:1. #e0703f measures 4.69:1 with base03 text. */
+  --miss: #e0703f;
+  --miss-fg: var(--sol-base03);
+  --skip: var(--sol-base0);
+  --skip-fg: var(--sol-base03);
+  /* Adjusted from the Solarized red (#dc322f): it measures 2.81:1 on base02, below 4.5:1. #f47c78 measures 4.95:1 on base02. */
+  --danger: #f47c78;
+  color-scheme: dark;
+}
+
 * { box-sizing: border-box; }
 
 body {
