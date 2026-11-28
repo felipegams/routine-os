@@ -395,6 +395,17 @@ async function main() {
       record('theme switch: no page errors', errors.length === 0, errors.join('; '));
       await context.close();
     }
+
+    // 9. Page width: the --page-max token gives the same widths at 360px as before it was added.
+    {
+      const { context, page } = await newPage(browser);
+      const maxWidth = await page.$eval('main', (el) => getComputedStyle(el).maxWidth);
+      record('page width: main max-width is 640px at 360px', maxWidth === '640px', maxWidth);
+      await page.click('#theme-btn');
+      const panelRight = await page.$eval('#theme-panel', (el) => el.getBoundingClientRect().right);
+      record('page width: theme panel right edge is 344px at 360px', panelRight === 344, String(panelRight));
+      await context.close();
+    }
   } finally {
     await browser.close();
   }

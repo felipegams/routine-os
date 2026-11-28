@@ -39,6 +39,7 @@
   --skip-fg: #ffffff;
   --danger: #b42318;
   --radius: 12px;
+  --page-max: 640px;
   color-scheme: light dark;
 }
 
@@ -171,7 +172,7 @@ h2 { font-size: 1.15rem; }
 
 .app-header {
   padding: 16px 16px 8px;
-  max-width: 640px;
+  max-width: var(--page-max);
   margin: 0 auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -190,7 +191,7 @@ h2 { font-size: 1.15rem; }
 
 main {
   padding: 8px 16px 32px;
-  max-width: 640px;
+  max-width: var(--page-max);
   margin: 0 auto;
 }
 
@@ -235,7 +236,7 @@ main {
 /* The frame is on the panel, not the fieldset: a fieldset's border cuts through its legend. */
 .theme-panel {
   width: calc(100% - 32px);
-  max-width: 608px;
+  max-width: calc(var(--page-max) - 32px);
   margin: 0 auto 8px;
   padding: 8px 12px;
   border: 1px solid var(--line);
