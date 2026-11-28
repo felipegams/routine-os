@@ -43,6 +43,49 @@ async function saveRoutine(page, name, type, configure) {
   await page.click('#item-form button[type="submit"]');
 }
 
+// WCAG 2.x contrast ratio. Colours are [r, g, b] with channels from 0 to 255.
+function relativeLuminance(rgb) {
+  const lin = (c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
+}
+
+function contrastRatio(fg, bg) {
+  const a = relativeLuminance(fg);
+  const b = relativeLuminance(bg);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+// Reads the text colour of a selector and the background it sits on.
+// A transparent background is skipped, so the first opaque ancestor counts.
+async function readColours(page, selector) {
+  return page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const alphaOf = (css) => {
+      const m = css.match(/rgba?\(([^)]+)\)/);
+      if (!m) return 0;
+      const parts = m[1].split(',');
+      return parts.length > 3 ? parseFloat(parts[3]) : 1;
+    };
+    let bg = null;
+    for (let node = el; node && !bg; node = node.parentElement) {
+      const css = getComputedStyle(node).backgroundColor;
+      if (alphaOf(css) > 0) bg = css;
+    }
+    return { fg: getComputedStyle(el).color, bg };
+  }, selector);
+}
+
+// Turns "rgb(r, g, b)" or "rgba(r, g, b, a)" from getComputedStyle into [r, g, b].
+function toRgb(css) {
+  const m = css.match(/rgba?\(([^)]+)\)/);
+  if (!m) throw new Error('not a colour: ' + css);
+  return m[1].split(',').slice(0, 3).map((p) => parseFloat(p));
+}
+
 async function main() {
   const browser = await firefox.launch();
   try {
@@ -130,6 +173,46 @@ async function main() {
       const sameRow = Math.abs(row.nameTop - row.markTop) < 24;
       record('marks are on the same row as the routine name', sameRow, JSON.stringify(row));
       record('marks fit inside the 360px layout', row.markRight <= 360 - 16 + 1, JSON.stringify(row));
+      await context.close();
+    }
+
+    // 5. Contrast: the text pairs meet WCAG AA (4.5:1) in Light and Dark.
+    for (const scheme of ['light', 'dark']) {
+      const label = scheme === 'light' ? 'Light' : 'Dark';
+      const context = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: scheme });
+      const page = await context.newPage();
+      await page.goto(pageUrl('index.html'));
+      await saveRoutine(page, 'Contrast check', 'daily');
+      // Routines is a toggle: press it again to return to the Days view.
+      if (await page.isVisible('#view-items')) {
+        await page.click('#tab-items');
+      }
+      // A fresh profile has no routine in a pressed state, so set aria-pressed on the marks directly.
+      await page.evaluate(() => {
+        for (const status of ['done', 'not_done', 'skipped']) {
+          const mark = document.querySelector('#today-list .mark-' + status);
+          if (mark) mark.setAttribute('aria-pressed', 'true');
+        }
+      });
+
+      const pairs = [
+        { name: 'body text', selector: 'body' },
+        { name: 'done mark', selector: '#today-list .mark-done[aria-pressed="true"]' },
+        { name: 'not done mark', selector: '#today-list .mark-not_done[aria-pressed="true"]' },
+        { name: 'skipped mark', selector: '#today-list .mark-skipped[aria-pressed="true"]' },
+        { name: 'selected day chip', selector: '.day-chip[aria-pressed="true"]' },
+        { name: 'muted text', selector: '#items-list .item-meta' },
+      ];
+      for (const pair of pairs) {
+        const colours = await readColours(page, pair.selector);
+        if (!colours || !colours.bg) {
+          record(`${label}: ${pair.name} is on the page`, false, pair.selector + ' not found');
+          continue;
+        }
+        const ratio = contrastRatio(toRgb(colours.fg), toRgb(colours.bg));
+        record(`${label}: ${pair.name} ${ratio.toFixed(2)}:1 (needs 4.5:1)`, ratio >= 4.5,
+          `fg ${colours.fg} on bg ${colours.bg}`);
+      }
       await context.close();
     }
   } finally {
