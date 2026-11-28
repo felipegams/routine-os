@@ -523,6 +523,75 @@ async function main() {
       record('desktop 1280: no page errors', errors.length === 0, errors.join('; '));
       await context.close();
     }
+
+    // 12. Cross-width guards: the same checks at 360, 768 and 1280px. Tap targets, no horizontal
+    //     scroll in every view, stored keys unchanged across resizes, no page errors.
+    for (const width of [360, 768, 1280]) {
+      const tag = `cross-width guards ${width}px`;
+      const context = await browser.newContext({ viewport: { width, height: 800 } });
+      const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', (err) => errors.push(err.message));
+      await page.goto(pageUrl('index.html'));
+      await saveRoutine(page, 'Guard check', 'daily');
+      await page.evaluate(() => localStorage.setItem('routine-os:theme', 'dark'));
+      await page.goto(pageUrl('index.html'));
+      const snapshot = () => page.evaluate(() => [localStorage.getItem('routine-os:v1'), localStorage.getItem('routine-os:theme')]);
+      const before = await snapshot();
+
+      const noScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+      // Sizes of every rendered button, .file-label and summary. Elements that are hidden are skipped.
+      const tapTargets = () => page.evaluate(() => {
+        const shown = [...document.querySelectorAll('button, .file-label, summary')]
+          .filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden');
+        const sizes = shown.map((el) => {
+          const r = el.getBoundingClientRect();
+          const id = el.id ? '#' + el.id : el.tagName.toLowerCase();
+          const text = (el.getAttribute('aria-label') || el.textContent).trim().slice(0, 30);
+          return { element: id + ' "' + text + '"', width: r.width, height: r.height };
+        });
+        return { checked: sizes.length, small: sizes.filter((s) => s.width < 44 || s.height < 44) };
+      });
+      const checkTargets = async (view) => {
+        const { checked, small } = await tapTargets();
+        record(`${tag}: buttons, file labels and summaries are 44x44 in ${view}`,
+          checked > 0 && small.length === 0, checked === 0 ? 'no elements found' : JSON.stringify(small));
+      };
+      const checkScroll = async (view) => {
+        record(`${tag}: no horizontal scroll in ${view}`, await noScroll());
+      };
+
+      // Days view.
+      await checkTargets('the Days view');
+      await checkScroll('the Days view');
+
+      // Routines view.
+      await page.click('#tab-items');
+      await checkTargets('the Routines view');
+      await checkScroll('the Routines view');
+
+      // Form view (New routine).
+      await openNewRoutine(page);
+      await checkTargets('the form');
+      await checkScroll('the form');
+
+      // Reloading returns to the Days view. Open the theme panel there.
+      await page.goto(pageUrl('index.html'));
+      await page.click('#theme-btn');
+      await checkTargets('the Days view with the theme panel open');
+      await checkScroll('the Days view with the theme panel open');
+
+      // Resize through all three widths, then back to this one, and compare the stored keys.
+      for (const w of [360, 768, 1280, width]) {
+        await page.setViewportSize({ width: w, height: 800 });
+      }
+      const after = await snapshot();
+      record(`${tag}: routine-os:v1 and routine-os:theme are byte-identical`,
+        before[0] !== null && before[1] !== null && before[0] === after[0] && before[1] === after[1],
+        'data or theme changed');
+      record(`${tag}: no page errors`, errors.length === 0, errors.join('; '));
+      await context.close();
+    }
   } finally {
     await browser.close();
   }

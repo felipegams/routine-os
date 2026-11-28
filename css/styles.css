@@ -269,7 +269,8 @@ main {
 .day-strip {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  /* 2px keeps seven chips at 44px or more at 360px (tap target minimum). */
+  gap: 2px;
   margin-bottom: 12px;
 }
 
