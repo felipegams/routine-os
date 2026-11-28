@@ -226,18 +226,27 @@ main {
   border-radius: 10px;
   cursor: pointer;
 }
+/* The frame is on the panel, not the fieldset: a fieldset's border cuts through its legend. */
 .theme-panel {
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 0 16px 8px;
-}
-.theme-panel fieldset {
-  margin: 0;
+  width: calc(100% - 32px);
+  max-width: 608px;
+  margin: 0 auto 8px;
   padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--card);
   color: var(--fg);
+}
+.theme-panel fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.theme-panel legend {
+  display: block;
+  padding: 0;
+  margin: 0 0 6px;
 }
 .theme-option {
   display: flex;
