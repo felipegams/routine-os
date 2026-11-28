@@ -33,7 +33,7 @@ One person holds all four gates for now.
 
 ## Versioning
 
-- The version lives in the `VERSION` file at the repository root, in semantic form (`MAJOR.MINOR.PATCH`). The current version is `0.2.0`.
+- The version lives in the `VERSION` file at the repository root, in semantic form (`MAJOR.MINOR.PATCH`). The current version is `0.3.0`.
 - Workflows 02 and 07 require a patch bump in every fix and hotfix commit: increase the last number in `VERSION` in the same commit.
 - Features bump the minor version and reset the patch to 0. Breaking changes to the stored data bump the major version.
 
@@ -48,6 +48,8 @@ One person holds all four gates for now.
 
 - User data lives only in the browser's localStorage, under the key `routine-os:v1`.
 - Any change to the stored shape needs a migration in `js/storage.js` and an updated backup validator. Test migrations against an exported v1 file before release.
+- `routine-os:theme` holds the chosen colour theme. It is a UI preference, not part of the stored data, so the backup does not include it.
+- The theme key has no migration and no backup validation. Changing its value needs no data change.
 
 ## Known gaps
 

@@ -7,6 +7,7 @@
 //
 // Usage: node scripts/browser-tests.js
 
+const fs = require('fs');
 const path = require('path');
 const { firefox } = require('playwright');
 
@@ -41,6 +42,49 @@ async function saveRoutine(page, name, type, configure) {
   await page.selectOption('#f-type', type);
   if (configure) await configure(page);
   await page.click('#item-form button[type="submit"]');
+}
+
+// WCAG 2.x contrast ratio. Colours are [r, g, b] with channels from 0 to 255.
+function relativeLuminance(rgb) {
+  const lin = (c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
+}
+
+function contrastRatio(fg, bg) {
+  const a = relativeLuminance(fg);
+  const b = relativeLuminance(bg);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+// Reads the text colour of a selector and the background it sits on.
+// A transparent background is skipped, so the first opaque ancestor counts.
+async function readColours(page, selector) {
+  return page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const alphaOf = (css) => {
+      const m = css.match(/rgba?\(([^)]+)\)/);
+      if (!m) return 0;
+      const parts = m[1].split(',');
+      return parts.length > 3 ? parseFloat(parts[3]) : 1;
+    };
+    let bg = null;
+    for (let node = el; node && !bg; node = node.parentElement) {
+      const css = getComputedStyle(node).backgroundColor;
+      if (alphaOf(css) > 0) bg = css;
+    }
+    return { fg: getComputedStyle(el).color, bg };
+  }, selector);
+}
+
+// Turns "rgb(r, g, b)" or "rgba(r, g, b, a)" from getComputedStyle into [r, g, b].
+function toRgb(css) {
+  const m = css.match(/rgba?\(([^)]+)\)/);
+  if (!m) throw new Error('not a colour: ' + css);
+  return m[1].split(',').slice(0, 3).map((p) => parseFloat(p));
 }
 
 async function main() {
@@ -130,6 +174,225 @@ async function main() {
       const sameRow = Math.abs(row.nameTop - row.markTop) < 24;
       record('marks are on the same row as the routine name', sameRow, JSON.stringify(row));
       record('marks fit inside the 360px layout', row.markRight <= 360 - 16 + 1, JSON.stringify(row));
+      await context.close();
+    }
+
+    // 5. Contrast: the text pairs meet WCAG AA (4.5:1) in Light, Dark, Solarized Light and Solarized Dark.
+    for (const c of [
+      { label: 'Light', scheme: 'light', attr: null },
+      { label: 'Dark', scheme: 'dark', attr: null },
+      { label: 'Solarized Light', scheme: 'light', attr: 'solarized-light' },
+      { label: 'Solarized Dark', scheme: 'dark', attr: 'solarized-dark' },
+    ]) {
+      const { label } = c;
+      const context = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: c.scheme });
+      const page = await context.newPage();
+      await page.goto(pageUrl('index.html'));
+      if (c.attr) {
+        await page.evaluate((attr) => document.documentElement.setAttribute('data-theme', attr), c.attr);
+      }
+      await saveRoutine(page, 'Contrast check', 'daily');
+      // Routines is a toggle: press it again to return to the Days view.
+      if (await page.isVisible('#view-items')) {
+        await page.click('#tab-items');
+      }
+      // A fresh profile has no routine in a pressed state, so set aria-pressed on the marks directly.
+      await page.evaluate(() => {
+        for (const status of ['done', 'not_done', 'skipped']) {
+          const mark = document.querySelector('#today-list .mark-' + status);
+          if (mark) mark.setAttribute('aria-pressed', 'true');
+        }
+      });
+
+      const pairs = [
+        { name: 'body text', selector: 'body' },
+        { name: 'done mark', selector: '#today-list .mark-done[aria-pressed="true"]' },
+        { name: 'not done mark', selector: '#today-list .mark-not_done[aria-pressed="true"]' },
+        { name: 'skipped mark', selector: '#today-list .mark-skipped[aria-pressed="true"]' },
+        { name: 'selected day chip', selector: '.day-chip[aria-pressed="true"]' },
+        { name: 'muted text', selector: '#items-list .item-meta' },
+      ];
+      for (const pair of pairs) {
+        const colours = await readColours(page, pair.selector);
+        if (!colours || !colours.bg) {
+          record(`${label}: ${pair.name} is on the page`, false, pair.selector + ' not found');
+          continue;
+        }
+        const ratio = contrastRatio(toRgb(colours.fg), toRgb(colours.bg));
+        record(`${label}: ${pair.name} ${ratio.toFixed(2)}:1 (needs 4.5:1)`, ratio >= 4.5,
+          `fg ${colours.fg} on bg ${colours.bg}`);
+      }
+      await context.close();
+    }
+
+    // 6. Theme structure: System follows the OS, Light and Dark ignore it.
+    {
+      const LIGHT_BG = 'rgb(246, 247, 249)';
+      const DARK_BG = 'rgb(18, 20, 23)';
+      const cases = [
+        { os: 'light', attr: null, expected: LIGHT_BG },
+        { os: 'dark', attr: null, expected: DARK_BG },
+        { os: 'light', attr: 'light', expected: LIGHT_BG },
+        { os: 'dark', attr: 'light', expected: LIGHT_BG },
+        { os: 'light', attr: 'dark', expected: DARK_BG },
+        { os: 'dark', attr: 'dark', expected: DARK_BG },
+        { os: 'light', attr: 'solarized-light', expected: 'rgb(238, 232, 213)' },
+        { os: 'dark', attr: 'solarized-light', expected: 'rgb(238, 232, 213)' },
+        { os: 'light', attr: 'solarized-dark', expected: 'rgb(0, 43, 54)' },
+        { os: 'dark', attr: 'solarized-dark', expected: 'rgb(0, 43, 54)' },
+      ];
+      for (const c of cases) {
+        const context = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: c.os });
+        const page = await context.newPage();
+        await page.goto(pageUrl('index.html'));
+        await page.evaluate((attr) => {
+          if (attr) document.documentElement.setAttribute('data-theme', attr);
+          else document.documentElement.removeAttribute('data-theme');
+        }, c.attr);
+        const got = await page.evaluate(() => {
+          const probe = document.createElement('div');
+          probe.style.backgroundColor = getComputedStyle(document.documentElement).getPropertyValue('--bg');
+          document.body.appendChild(probe);
+          const token = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return { token, body: getComputedStyle(document.body).backgroundColor };
+        });
+        const name = `theme: OS ${c.os}, ${c.attr ? 'data-theme=' + c.attr : 'no attribute'}`;
+        record(`${name}: --bg is ${c.expected}`, got.token === c.expected, JSON.stringify(got));
+        record(`${name}: body background is ${c.expected}`, got.body === c.expected, JSON.stringify(got));
+        await context.close();
+      }
+
+      // The Dark tokens are written twice. Compare every property the System dark block sets.
+      const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
+      const block = css.match(/:root:not\(\[data-theme\]\)\s*\{([^}]*)\}/);
+      const props = block ? [...block[1].matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]) : [];
+      record('theme: found the Dark tokens in the System block', props.length > 0, 'no properties parsed');
+      const readTokens = async (attr) => {
+        const context = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: 'dark' });
+        const page = await context.newPage();
+        await page.goto(pageUrl('index.html'));
+        const values = await page.evaluate(({ attr, props }) => {
+          if (attr) document.documentElement.setAttribute('data-theme', attr);
+          else document.documentElement.removeAttribute('data-theme');
+          const cs = getComputedStyle(document.documentElement);
+          const out = {};
+          for (const p of props) out[p] = cs.getPropertyValue(p).trim();
+          return out;
+        }, { attr, props });
+        await context.close();
+        return values;
+      };
+      const systemDark = await readTokens(null);
+      const explicitDark = await readTokens('dark');
+      const light = await readTokens('light');
+      const same = props.length > 0 && props.every((p) => systemDark[p] && systemDark[p] === explicitDark[p]);
+      record('theme: Dark tokens equal the System dark tokens', same,
+        JSON.stringify({ systemDark, explicitDark }));
+      record('theme: the Dark tokens differ from the Light tokens', props.some((p) => light[p] !== explicitDark[p]));
+    }
+
+    // 7. Theme module: the stored theme is applied at domcontentloaded, before first paint.
+    {
+      const cases = [
+        { name: 'dark under an OS light scheme', os: 'light', stored: 'dark', expected: 'dark' },
+        { name: 'light under an OS dark scheme', os: 'dark', stored: 'light', expected: 'light' },
+        { name: 'no stored key leaves data-theme absent', os: 'dark', stored: null, expected: null },
+      ];
+      for (const c of cases) {
+        const context = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: c.os });
+        const page = await context.newPage();
+        if (c.stored) {
+          await page.addInitScript((v) => { window.localStorage.setItem('routine-os:theme', v); }, c.stored);
+        }
+        await page.goto(pageUrl('index.html'), { waitUntil: 'domcontentloaded' });
+        const attr = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+        record('theme module: ' + c.name, attr === c.expected, 'got ' + attr);
+        await context.close();
+      }
+    }
+
+    // 8. Theme switch: header button, panel, footer.
+    {
+      const choices = [
+        ['system', 'System', null],
+        ['light', 'Light', 'light'],
+        ['dark', 'Dark', 'dark'],
+        ['solarized-light', 'Solarized Light', 'solarized-light'],
+        ['solarized-dark', 'Solarized Dark', 'solarized-dark'],
+      ];
+      const { context, page, errors } = await newPage(browser);
+      await saveRoutine(page, 'Theme seed', 'daily');
+      const dataBefore = await page.evaluate(() => localStorage.getItem('routine-os:v1'));
+      record('theme switch: seeded routine is stored', !!dataBefore);
+
+      const box = await page.locator('#theme-btn').boundingBox();
+      record('theme switch: button is at least 44x44', box && box.width >= 44 && box.height >= 44, JSON.stringify(box));
+      const noScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+      record('theme switch: no horizontal scroll, panel closed', await noScroll());
+      await page.click('#theme-btn');
+      record('theme switch: button opens the panel',
+        (await page.isVisible('#theme-panel')) && (await page.getAttribute('#theme-btn', 'aria-expanded')) === 'true');
+      record('theme switch: no horizontal scroll, panel open', await noScroll());
+      await page.keyboard.press('Escape');
+
+      for (const [value, label, attr] of choices) {
+        await page.click('#theme-btn');
+        await page.click('input[name="theme"][value="' + value + '"]');
+        const got = await page.evaluate(() => ({
+          attr: document.documentElement.getAttribute('data-theme'),
+          stored: localStorage.getItem('routine-os:theme'),
+          footer: document.getElementById('theme-footer').textContent,
+          hidden: document.getElementById('theme-panel').hidden,
+          focus: document.activeElement && document.activeElement.id,
+        }));
+        record('theme switch: ' + label + ' sets data-theme and saves', got.attr === attr && got.stored === value, JSON.stringify(got));
+        record('theme switch: footer reads Theme: ' + label, got.footer === 'Theme: ' + label, got.footer);
+        record('theme switch: ' + label + ' closes the panel and focuses the button', got.hidden && got.focus === 'theme-btn', JSON.stringify(got));
+      }
+
+      await page.click('#theme-btn');
+      await page.click('input[name="theme"][value="dark"]');
+      const dataAfter = await page.evaluate(() => localStorage.getItem('routine-os:v1'));
+      record('theme switch: routine-os:v1 is byte-identical after choosing a theme', dataAfter === dataBefore);
+
+      await page.reload();
+      const reloaded = await page.evaluate(() => ({
+        attr: document.documentElement.getAttribute('data-theme'),
+        footer: document.getElementById('theme-footer').textContent,
+      }));
+      record('theme switch: choice persists after reload', reloaded.attr === 'dark' && reloaded.footer === 'Theme: Dark', JSON.stringify(reloaded));
+
+      // Keyboard.
+      await page.focus('#theme-btn');
+      await page.keyboard.press('Enter');
+      const focusedValue = await page.evaluate(() => document.activeElement.value);
+      record('theme switch: opening focuses the checked radio', focusedValue === 'dark', 'got ' + focusedValue);
+      await page.keyboard.press('ArrowDown');
+      const afterArrow = await page.evaluate(() => ({
+        value: document.activeElement.value,
+        checked: document.querySelector('input[name="theme"]:checked').value,
+        open: !document.getElementById('theme-panel').hidden,
+      }));
+      record('theme switch: arrow key moves the selection', afterArrow.value === 'solarized-light' && afterArrow.checked === 'solarized-light', JSON.stringify(afterArrow));
+      await page.keyboard.press('Escape');
+      const afterEsc = await page.evaluate(() => ({
+        hidden: document.getElementById('theme-panel').hidden,
+        focus: document.activeElement.id,
+        expanded: document.getElementById('theme-btn').getAttribute('aria-expanded'),
+      }));
+      record('theme switch: Escape closes and focus returns to the button',
+        afterEsc.hidden && afterEsc.focus === 'theme-btn' && afterEsc.expanded === 'false', JSON.stringify(afterEsc));
+      await page.click('#theme-btn');
+      await page.click('#theme-btn');
+      record('theme switch: second press closes the panel', await page.isHidden('#theme-panel'));
+
+      const before = await page.isVisible('#view-items');
+      await page.click('#tab-items');
+      const open = await page.isVisible('#view-items');
+      await page.click('#tab-items');
+      record('theme switch: Routines toggle still works', !before && open && (await page.isVisible('#view-today')));
+      record('theme switch: no page errors', errors.length === 0, errors.join('; '));
       await context.close();
     }
   } finally {

@@ -13,6 +13,9 @@ A small routine and habit tracker that runs entirely in the browser. No account,
 - A banner shows how many due items are still open. It updates when you come back to the tab and when the date changes.
 - Edit or archive routines. Archived routines keep their history and can be deleted permanently from the Archived list.
 - Export a JSON backup and import it later.
+- Pick a colour theme: System, Light, Dark, Solarized Light or Solarized Dark.
+
+Solarized colours by Ethan Schoonover, MIT licence, https://ethanschoonover.com/solarized/
 
 ## Running it
 
