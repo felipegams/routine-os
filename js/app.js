@@ -16,7 +16,7 @@
   var state = ST.load();
   var currentView = 'today'; // 'today' | 'items' | 'form'
   var listView = 'today';    // the list view to return to after the form
-  var dayOffset = 0;         // 0 = today, -1 = yesterday
+  var selectedDate = D.today(); // the day shown in the Today view
   var editingId = null;
   var lastDate = D.today();
 
@@ -53,7 +53,7 @@
   }
 
   function viewDate() {
-    return dayOffset === 0 ? D.today() : D.addDays(D.today(), -1);
+    return selectedDate;
   }
 
   function notice(msg) {
@@ -71,6 +71,7 @@
   // ---- Today view -------------------------------------------------------
 
   function setMark(item, date, status) {
+    if (!D.isEditable(date, D.today())) return;
     if (has(item.history, date) && item.history[date] === status) {
       delete item.history[date];
     } else {
@@ -82,14 +83,17 @@
 
   function todayRow(item, date) {
     var current = has(item.history, date) ? item.history[date] : null;
+    var editable = D.isEditable(date, D.today());
     function markButton(status, label) {
-      return el('button', {
+      var props = {
         type: 'button',
         className: 'mark mark-' + status,
         'aria-pressed': current === status,
         text: label,
         onclick: function () { setMark(item, date, status); }
-      });
+      };
+      if (!editable) props.disabled = 'disabled';  // el() sets attributes, so never pass false
+      return el('button', props);
     }
     return el('li', { className: 'item' }, [
       el('div', { className: 'item-name', text: item.name }),
@@ -102,12 +106,19 @@
     ]);
   }
 
+  function dayHeading(date) {
+    var today = D.today();
+    if (date === today) return 'Today';
+    if (date === D.addDays(today, -1)) return 'Yesterday';
+    return WEEK_NAMES[D.weekdayOf(date)] + ' ' + date;
+  }
+
   function renderToday() {
     var date = viewDate();
     var list = $('today-list');
     list.innerHTML = '';
-    $('day-label').textContent = (dayOffset === 0 ? 'Today' : 'Yesterday') + ' · ' + date;
-    $('day-toggle').textContent = dayOffset === 0 ? 'Edit yesterday' : 'Back to today';
+    $('day-label').textContent = dayHeading(date);
+    $('day-toggle').textContent = date === D.today() ? 'Edit yesterday' : 'Back to today';
 
     var due = state.items.filter(function (i) { return S.isDue(i, date); });
     if (due.length === 0) {
@@ -363,7 +374,7 @@
     var t = D.today();
     if (t !== lastDate) {
       lastDate = t;
-      dayOffset = 0;
+      selectedDate = t;
     }
     if (currentView === 'form') {
       renderBanner();   // do not rebuild the form while the user is typing
@@ -375,12 +386,12 @@
   // ---- Wiring -----------------------------------------------------------
 
   $('tab-today').addEventListener('click', function () {
-    dayOffset = 0;
+    selectedDate = D.today();
     showView('today');
   });
   $('tab-items').addEventListener('click', function () { showView('items'); });
   $('day-toggle').addEventListener('click', function () {
-    dayOffset = dayOffset === 0 ? -1 : 0;
+    selectedDate = selectedDate === D.today() ? D.addDays(D.today(), -1) : D.today();
     renderToday();
   });
   $('btn-new').addEventListener('click', function () { openForm(null); });
