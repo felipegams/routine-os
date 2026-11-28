@@ -8,8 +8,8 @@ A small routine and habit tracker that runs entirely in the browser. No account,
   - every day,
   - on chosen weekdays,
   - every N days from a start date.
-- **Today** view lists what is due today. Mark each item as **Done**, **Not done** or **Skip**. Tap the same mark again to clear it.
-- You can also edit yesterday, in case you forgot before midnight.
+- A row of seven days at the top shows today and the six days before it. Mark each due item as **Done**, **Not done** or **Skip**. Tap the same mark again to clear it.
+- Only today and yesterday can be marked, in case you forgot before midnight. Older days are shown but read-only. The **Routines** button in the header opens the management view, where Backup also lives.
 - A banner shows how many due items are still open. It updates when you come back to the tab and when the date changes.
 - Edit or archive routines. Archived routines keep their history and can be deleted permanently from the Archived list.
 - Export a JSON backup and import it later.
