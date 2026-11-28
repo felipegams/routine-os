@@ -33,7 +33,9 @@ One person holds all four gates for now.
 
 ## Versioning
 
-Workflows 02 and 07 require a patch version bump in every fix and hotfix commit. The project does not yet have a version file. Decide where the version lives (for example, `VERSION` at the root, or a constant in `js/app.js`) before the first fix. Until then this rule is not enforced.
+- The version lives in the `VERSION` file at the repository root, in semantic form (`MAJOR.MINOR.PATCH`). The current version is `0.1.0`.
+- Workflows 02 and 07 require a patch bump in every fix and hotfix commit: increase the last number in `VERSION` in the same commit.
+- Features bump the minor version and reset the patch to 0. Breaking changes to the stored data bump the major version.
 
 ## Release and deploy
 
@@ -50,7 +52,6 @@ Workflows 02 and 07 require a patch version bump in every fix and hotfix commit.
 ## Known gaps
 
 - No branch protection on `main`. Nothing technical prevents a direct push yet.
-- No version file (see Versioning).
 - No automated UI tests. UAT is manual.
 - The `process/` workflows are not stored in this repository.
 
