@@ -299,6 +299,90 @@ async function main() {
         await context.close();
       }
     }
+
+    // 8. Theme switch: header button, panel, footer.
+    {
+      const choices = [
+        ['system', 'System', null],
+        ['light', 'Light', 'light'],
+        ['dark', 'Dark', 'dark'],
+        ['solarized-light', 'Solarized Light', 'solarized-light'],
+        ['solarized-dark', 'Solarized Dark', 'solarized-dark'],
+      ];
+      const { context, page, errors } = await newPage(browser);
+      await saveRoutine(page, 'Theme seed', 'daily');
+      const dataBefore = await page.evaluate(() => localStorage.getItem('routine-os:v1'));
+      record('theme switch: seeded routine is stored', !!dataBefore);
+
+      const box = await page.locator('#theme-btn').boundingBox();
+      record('theme switch: button is at least 44x44', box && box.width >= 44 && box.height >= 44, JSON.stringify(box));
+      const noScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+      record('theme switch: no horizontal scroll, panel closed', await noScroll());
+      await page.click('#theme-btn');
+      record('theme switch: button opens the panel',
+        (await page.isVisible('#theme-panel')) && (await page.getAttribute('#theme-btn', 'aria-expanded')) === 'true');
+      record('theme switch: no horizontal scroll, panel open', await noScroll());
+      await page.keyboard.press('Escape');
+
+      for (const [value, label, attr] of choices) {
+        await page.click('#theme-btn');
+        await page.click('input[name="theme"][value="' + value + '"]');
+        const got = await page.evaluate(() => ({
+          attr: document.documentElement.getAttribute('data-theme'),
+          stored: localStorage.getItem('routine-os:theme'),
+          footer: document.getElementById('theme-footer').textContent,
+          hidden: document.getElementById('theme-panel').hidden,
+          focus: document.activeElement && document.activeElement.id,
+        }));
+        record('theme switch: ' + label + ' sets data-theme and saves', got.attr === attr && got.stored === value, JSON.stringify(got));
+        record('theme switch: footer reads Theme: ' + label, got.footer === 'Theme: ' + label, got.footer);
+        record('theme switch: ' + label + ' closes the panel and focuses the button', got.hidden && got.focus === 'theme-btn', JSON.stringify(got));
+      }
+
+      await page.click('#theme-btn');
+      await page.click('input[name="theme"][value="dark"]');
+      const dataAfter = await page.evaluate(() => localStorage.getItem('routine-os:v1'));
+      record('theme switch: routine-os:v1 is byte-identical after choosing a theme', dataAfter === dataBefore);
+
+      await page.reload();
+      const reloaded = await page.evaluate(() => ({
+        attr: document.documentElement.getAttribute('data-theme'),
+        footer: document.getElementById('theme-footer').textContent,
+      }));
+      record('theme switch: choice persists after reload', reloaded.attr === 'dark' && reloaded.footer === 'Theme: Dark', JSON.stringify(reloaded));
+
+      // Keyboard.
+      await page.focus('#theme-btn');
+      await page.keyboard.press('Enter');
+      const focusedValue = await page.evaluate(() => document.activeElement.value);
+      record('theme switch: opening focuses the checked radio', focusedValue === 'dark', 'got ' + focusedValue);
+      await page.keyboard.press('ArrowDown');
+      const afterArrow = await page.evaluate(() => ({
+        value: document.activeElement.value,
+        checked: document.querySelector('input[name="theme"]:checked').value,
+        open: !document.getElementById('theme-panel').hidden,
+      }));
+      record('theme switch: arrow key moves the selection', afterArrow.value === 'solarized-light' && afterArrow.checked === 'solarized-light', JSON.stringify(afterArrow));
+      await page.keyboard.press('Escape');
+      const afterEsc = await page.evaluate(() => ({
+        hidden: document.getElementById('theme-panel').hidden,
+        focus: document.activeElement.id,
+        expanded: document.getElementById('theme-btn').getAttribute('aria-expanded'),
+      }));
+      record('theme switch: Escape closes and focus returns to the button',
+        afterEsc.hidden && afterEsc.focus === 'theme-btn' && afterEsc.expanded === 'false', JSON.stringify(afterEsc));
+      await page.click('#theme-btn');
+      await page.click('#theme-btn');
+      record('theme switch: second press closes the panel', await page.isHidden('#theme-panel'));
+
+      const before = await page.isVisible('#view-items');
+      await page.click('#tab-items');
+      const open = await page.isVisible('#view-items');
+      await page.click('#tab-items');
+      record('theme switch: Routines toggle still works', !before && open && (await page.isVisible('#view-today')));
+      record('theme switch: no page errors', errors.length === 0, errors.join('; '));
+      await context.close();
+    }
   } finally {
     await browser.close();
   }

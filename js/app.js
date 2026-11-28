@@ -472,6 +472,94 @@
   });
   setInterval(refresh, 60000);
 
+  // ---- Theme switch -----------------------------------------------------
+
+  var TH = ns.theme;
+  var THEME_LABELS = {
+    'system': 'System',
+    'light': 'Light',
+    'dark': 'Dark',
+    'solarized-light': 'Solarized Light',
+    'solarized-dark': 'Solarized Dark'
+  };
+  var themeBtn = $('theme-btn');
+  var themePanel = $('theme-panel');
+
+  function currentTheme() {
+    try {
+      return TH.read(window.localStorage);
+    } catch (e) {
+      return 'system';
+    }
+  }
+
+  function showThemeFooter(value) {
+    $('theme-footer').textContent = 'Theme: ' + THEME_LABELS[value];
+  }
+
+  function checkThemeRadio(value) {
+    Array.prototype.forEach.call(themePanel.querySelectorAll('input[name="theme"]'), function (r) {
+      r.checked = r.value === value;
+    });
+  }
+
+  function openThemePanel() {
+    checkThemeRadio(currentTheme());
+    themePanel.hidden = false;
+    themeBtn.setAttribute('aria-expanded', 'true');
+    var checked = themePanel.querySelector('input[name="theme"]:checked');
+    if (checked) checked.focus();
+  }
+
+  function closeThemePanel(returnFocus) {
+    themePanel.hidden = true;
+    themeBtn.setAttribute('aria-expanded', 'false');
+    if (returnFocus) themeBtn.focus();
+  }
+
+  themeBtn.addEventListener('click', function () {
+    if (themePanel.hidden) openThemePanel();
+    else closeThemePanel(true);
+  });
+  function chooseTheme(value) {
+    value = TH.normalize(value);
+    try {
+      TH.write(window.localStorage, value);
+    } catch (e) {
+      // Storage is blocked: the choice still applies for this page view.
+    }
+    TH.apply(value);
+    showThemeFooter(value);
+  }
+  // Arrow keys change the selection and apply it live, so the panel stays open
+  // and the user can keep arrowing. A pointer click or Enter confirms and closes.
+  themePanel.addEventListener('change', function (event) {
+    chooseTheme(event.target.value);
+  });
+  themePanel.addEventListener('click', function (event) {
+    // Pointer clicks have detail > 0; arrow-key clicks have detail 0.
+    // This also covers a click on the radio that is already checked (no change event).
+    if (event.detail > 0 && event.target.name === 'theme' && !themePanel.hidden) {
+      chooseTheme(event.target.value);
+      closeThemePanel(true);
+    }
+  });
+  themePanel.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' && event.target.name === 'theme') {
+      event.preventDefault();
+      chooseTheme(event.target.value);
+      closeThemePanel(true);
+    }
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !themePanel.hidden) {
+      event.preventDefault();
+      closeThemePanel(true);
+    }
+  });
+
+  showThemeFooter(currentTheme());
+
   buildWeekdayChips();
   showView('today');
 })(window.RoutineOS = window.RoutineOS || {});
