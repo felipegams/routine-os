@@ -28,6 +28,7 @@
     <section id="view-items" aria-label="All routines" hidden>
       <div class="row-between">
         <h2>Routines</h2>
+        <button type="button" id="btn-back-days" class="btn-ghost">Back to days</button>
         <button type="button" id="btn-new" class="btn">New routine</button>
       </div>
       <ul id="items-list" class="list"></ul>
@@ -35,6 +36,19 @@
         <summary>Archived</summary>
         <ul id="archived-list" class="list"></ul>
       </details>
+
+      <section class="backup" aria-labelledby="backup-title">
+        <h2 id="backup-title">Backup</h2>
+        <p class="muted">Your routines are stored only in this browser. Export a backup now and then.</p>
+        <div class="form-actions">
+          <button type="button" id="btn-export" class="btn-ghost">Export JSON</button>
+          <label class="btn-ghost file-label">
+            Import JSON
+            <input id="file-import" type="file" accept="application/json,.json" hidden>
+          </label>
+        </div>
+        <p id="backup-msg" class="muted" role="status"></p>
+      </section>
     </section>
 
     <section id="form-section" aria-labelledby="form-title" hidden>
@@ -76,19 +90,6 @@
           <button type="button" id="f-cancel" class="btn-ghost">Cancel</button>
         </div>
       </form>
-    </section>
-
-    <section class="backup" aria-labelledby="backup-title">
-      <h2 id="backup-title">Backup</h2>
-      <p class="muted">Your routines are stored only in this browser. Export a backup now and then.</p>
-      <div class="form-actions">
-        <button type="button" id="btn-export" class="btn-ghost">Export JSON</button>
-        <label class="btn-ghost file-label">
-          Import JSON
-          <input id="file-import" type="file" accept="application/json,.json" hidden>
-        </label>
-      </div>
-      <p id="backup-msg" class="muted" role="status"></p>
     </section>
   </main>
 

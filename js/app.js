@@ -414,6 +414,7 @@
   // ---- Wiring -----------------------------------------------------------
 
   $('tab-items').addEventListener('click', function () { showView('items'); });
+  $('btn-back-days').addEventListener('click', function () { showView('today'); });
   $('btn-new').addEventListener('click', function () { openForm(null); });
   $('f-type').addEventListener('change', updateTypeFields);
   $('f-cancel').addEventListener('click', closeForm);
