@@ -18,6 +18,7 @@
   var listView = 'today';    // the list view to return to after the form
   var selectedDate = D.today(); // the day shown in the Today view
   var editingId = null;
+  var formOpenedWith = '';   // form field values when the form was opened
   var lastDate = D.today();
 
   function $(id) {
@@ -268,6 +269,20 @@
     $('f-error').textContent = msg;
   }
 
+  function formValues() {
+    var weekdays = Array.prototype.map.call(
+      document.querySelectorAll('#f-weekdays input:checked'),
+      function (c) { return c.value; }
+    );
+    return JSON.stringify([
+      $('f-name').value,
+      $('f-type').value,
+      $('f-every').value,
+      $('f-start').value,
+      weekdays
+    ]);
+  }
+
   function openForm(item) {
     editingId = item ? item.id : null;
     listView = currentView === 'form' ? listView : currentView;
@@ -283,6 +298,7 @@
     });
     showFormError('');
     updateTypeFields();
+    formOpenedWith = formValues();
     showView('form');
     $('f-name').focus();
   }
@@ -397,7 +413,7 @@
     $('view-today').hidden = name !== 'today';
     $('view-items').hidden = name !== 'items';
     $('form-section').hidden = name !== 'form';
-    $('tab-items').setAttribute('aria-pressed', String(name === 'items'));
+    $('tab-items').setAttribute('aria-pressed', String(name === 'items' || name === 'form'));
     render();
   }
 
@@ -424,8 +440,19 @@
 
   // ---- Wiring -----------------------------------------------------------
 
-  $('tab-items').addEventListener('click', function () { showView('items'); });
-  $('btn-back-days').addEventListener('click', function () { showView('today'); });
+  // Routines toggles between the Days view and the management view.
+  // From the form it goes to the Days view, after confirming if the form was edited.
+  function onToggleClick() {
+    if (currentView === 'form') {
+      if (formValues() !== formOpenedWith && !confirm('Discard unsaved changes?')) return;
+      editingId = null;
+      showView('today');
+      return;
+    }
+    showView(currentView === 'items' ? 'today' : 'items');
+  }
+
+  $('tab-items').addEventListener('click', onToggleClick);
   $('btn-new').addEventListener('click', function () { openForm(null); });
   $('f-type').addEventListener('change', updateTypeFields);
   $('f-cancel').addEventListener('click', closeForm);
