@@ -1,0 +1,64 @@
+# Routine OS
+
+A small routine and habit tracker that runs entirely in the browser. No account, no server, no build step.
+
+## Features (stage 1)
+
+- Create routines with a name and a frequency:
+  - every day,
+  - on chosen weekdays,
+  - every N days from a start date.
+- **Today** view lists what is due today. Mark each item as **Done**, **Not done** or **Skip**. Tap the same mark again to clear it.
+- You can also edit yesterday, in case you forgot before midnight.
+- A banner shows how many due items are still open. It updates when you come back to the tab and when the date changes.
+- Edit or archive routines. Archived routines keep their history and can be deleted permanently from the Archived list.
+- Export a JSON backup and import it later.
+
+## Running it
+
+Either option works:
+
+- Open `index.html` directly in your browser.
+- Or run a tiny local server from this folder:
+
+  ```sh
+  python3 -m http.server 8000
+  ```
+
+  Then visit `http://localhost:8000`.
+
+To check the logic, open `tests.html`. Every test should show PASS.
+
+## Publishing to GitHub Pages
+
+1. Push this folder to a GitHub repository, on the `main` branch.
+2. In the repository, go to **Settings → Pages**.
+3. Under **Build and deployment**, choose **Deploy from a branch**, select `main` and the `/ (root)` folder, then save.
+4. After a minute or two, the site is available at `https://<your-user>.github.io/<repository>/`.
+
+## Important: where your data lives
+
+Routines are stored in **this browser only**, under the key `routine-os:v1`. Data does not sync between devices, and it can be lost if you clear site data or use a private window. Export a backup from the Backup section regularly.
+
+## Project layout
+
+```
+index.html        page structure
+tests.html        logic tests, open in a browser
+css/styles.css    styles (mobile-first, dark mode via prefers-color-scheme)
+js/dates.js       date helpers (local "YYYY-MM-DD" strings)
+js/schedule.js    frequency rules and validation
+js/storage.js     localStorage load/save, migration, backup validation
+js/app.js         UI controller
+ROADMAP.md        planned stages
+```
+
+The scripts are plain classic `<script>` tags sharing one namespace, `window.RoutineOS`. They do not use ES modules, so the app also works when opened from disk.
+
+## Contributing
+
+There is no build tool and no dependencies. Keep it that way for now. Before a change, run `tests.html` and check the page at a phone width (360px).
+
+## License
+
+Not decided yet.

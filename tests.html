@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Routine OS tests</title>
+  <style>
+    body { font: 15px/1.4 system-ui, sans-serif; margin: 16px; background: #f6f7f9; color: #1d2330; }
+    @media (prefers-color-scheme: dark) { body { background: #121417; color: #e8ebf0; } }
+    #summary { font-weight: 700; margin-bottom: 12px; }
+    .pass { color: #1f7a43; }
+    .fail { color: #b42318; font-weight: 600; }
+    li { margin: 4px 0; word-break: break-word; }
+  </style>
+</head>
+<body>
+  <h1>Routine OS tests</h1>
+  <p id="summary">Running…</p>
+  <ul id="results"></ul>
+
+  <script src="js/dates.js"></script>
+  <script src="js/schedule.js"></script>
+  <script src="js/storage.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var ns = window.RoutineOS;
+      var D = ns.dates, S = ns.schedule, ST = ns.storage;
+      var results = [];
+
+      function check(name, condition) {
+        results.push({ name: name, ok: !!condition });
+      }
+
+      function throws(fn) {
+        try { fn(); return false; } catch (e) { return true; }
+      }
+
+      // In-memory stand-in for localStorage.
+      function fakeStore(failWrites) {
+        var data = {};
+        return {
+          getItem: function (k) { return Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null; },
+          setItem: function (k, v) { if (failWrites) throw new Error('QuotaExceeded'); data[k] = String(v); },
+          removeItem: function (k) { delete data[k]; },
+          _data: data
+        };
+      }
+
+      // ---- dates ----
+      check('toDateStr formats local date', D.toDateStr(new Date(2026, 10, 28)) === '2026-11-28');
+      check('toDateStr pads month and day', D.toDateStr(new Date(2026, 0, 5)) === '2026-01-05');
+      check('parseDateStr round-trips', D.toDateStr(D.parseDateStr('2026-11-28')) === '2026-11-28');
+      check('daysBetween same day is 0', D.daysBetween('2026-11-28', '2026-11-28') === 0);
+      check('daysBetween across month end', D.daysBetween('2026-02-28', '2026-03-01') === 1);
+      check('daysBetween across leap day', D.daysBetween('2028-02-28', '2028-03-01') === 2);
+      check('daysBetween across year end', D.daysBetween('2026-12-31', '2027-01-01') === 1);
+      check('daysBetween across US DST change (2026-03-08)', D.daysBetween('2026-03-07', '2026-03-09') === 2);
+      check('daysBetween is negative when reversed', D.daysBetween('2026-03-09', '2026-03-07') === -2);
+      check('weekdayOf 2026-11-28 is Saturday (6)', D.weekdayOf('2026-11-28') === 6);
+      check('addDays into leap day', D.addDays('2028-02-28', 1) === '2028-02-29');
+      check('addDays across year end', D.addDays('2026-12-31', 1) === '2027-01-01');
+      check('addDays backwards', D.addDays('2026-03-01', -1) === '2026-02-28');
+      check('isDateStr accepts valid date', D.isDateStr('2028-02-29'));
+      check('isDateStr rejects invalid calendar date', !D.isDateStr('2026-02-30'));
+      check('isDateStr rejects wrong format', !D.isDateStr('28/11/2026'));
+
+      // ---- schedule ----
+      var daily = { id: 'a', name: 'Water', createdDate: '2026-11-28', archivedDate: null, history: {}, frequency: { type: 'daily' } };
+      var weekly = { id: 'b', name: 'English', createdDate: '2026-11-20', archivedDate: null, history: {}, frequency: { type: 'weekly', weekdays: [2, 4] } };
+      var interval = { id: 'c', name: 'Plants', createdDate: '2026-11-28', archivedDate: null, history: {}, frequency: { type: 'interval', everyDays: 3, startDate: '2026-11-28' } };
+
+      check('daily is due on its created date', S.isDue(daily, '2026-11-28'));
+      check('daily is due on a later date', S.isDue(daily, '2026-12-15'));
+      check('item is not due before its created date', !S.isDue(daily, '2026-11-27'));
+      check('weekly due on Thursday (4)', S.isDue(weekly, '2026-11-26'));
+      check('weekly due on Tuesday (2)', S.isDue(weekly, '2026-11-24'));
+      check('weekly not due on Saturday', !S.isDue(weekly, '2026-11-28'));
+      check('interval due on start date', S.isDue(interval, '2026-11-28'));
+      check('interval not due one day after start', !S.isDue(interval, '2026-11-29'));
+      check('interval due three days after start', S.isDue(interval, '2026-12-01'));
+      check('interval not due before start', !S.isDue(interval, '2026-11-25'));
+      var everyDay = { createdDate: '2026-11-28', archivedDate: null, history: {}, frequency: { type: 'interval', everyDays: 1, startDate: '2026-11-28' } };
+      check('everyDays = 1 is due every day', S.isDue(everyDay, '2026-11-29') && S.isDue(everyDay, '2026-12-03'));
+      var archived = { createdDate: '2026-11-28', archivedDate: '2026-12-01', history: {}, frequency: { type: 'daily' } };
+      check('archived item is due before archive date', S.isDue(archived, '2026-11-30'));
+      check('archived item is not due on archive date', !S.isDue(archived, '2026-12-01'));
+      check('archived item is not due after archive date', !S.isDue(archived, '2026-12-05'));
+
+      check('validate: daily ok', S.validateFrequency({ type: 'daily' }) === null);
+      check('validate: weekly needs a weekday', S.validateFrequency({ type: 'weekly', weekdays: [] }) !== null);
+      check('validate: weekday out of range', S.validateFrequency({ type: 'weekly', weekdays: [7] }) !== null);
+      check('validate: duplicate weekday', S.validateFrequency({ type: 'weekly', weekdays: [1, 1] }) !== null);
+      check('validate: weekly ok', S.validateFrequency({ type: 'weekly', weekdays: [0, 6] }) === null);
+      check('validate: everyDays 0 rejected', S.validateFrequency({ type: 'interval', everyDays: 0, startDate: '2026-11-28' }) !== null);
+      check('validate: everyDays 2.5 rejected', S.validateFrequency({ type: 'interval', everyDays: 2.5, startDate: '2026-11-28' }) !== null);
+      check('validate: bad startDate rejected', S.validateFrequency({ type: 'interval', everyDays: 2, startDate: 'soon' }) !== null);
+      check('validate: unknown type rejected', S.validateFrequency({ type: 'monthly' }) !== null);
+      check('describe weekly in Monday-first order', S.describeFrequency({ type: 'weekly', weekdays: [4, 2, 0] }) === 'Tue, Thu, Sun');
+      check('describe interval', S.describeFrequency({ type: 'interval', everyDays: 3, startDate: '2026-11-28' }) === 'Every 3 days');
+
+      // ---- storage ----
+      var s1 = fakeStore(false);
+      check('load on empty store gives empty state', ST.load(s1).items.length === 0);
+      var state = ST.emptyState();
+      state.items.push({ id: 'x', name: 'Test', frequency: { type: 'daily' }, createdDate: '2026-11-28', archivedDate: null, history: { '2026-11-28': 'done' }, futureField: { keep: true } });
+      check('save returns true on a working store', ST.save(state, s1) === true);
+      var loaded = ST.load(s1);
+      check('round-trip keeps items', loaded.items.length === 1 && loaded.items[0].name === 'Test');
+      check('round-trip keeps history', loaded.items[0].history['2026-11-28'] === 'done');
+      check('round-trip keeps unknown fields', loaded.items[0].futureField && loaded.items[0].futureField.keep === true);
+
+      var s2 = fakeStore(false);
+      s2.setItem(ST.KEY, '{not json');
+      var recovered = ST.load(s2);
+      check('corrupt JSON starts empty', recovered.items.length === 0);
+      check('corrupt JSON is kept under a backup key', Object.keys(s2._data).some(function (k) { return k.indexOf('routine-os:corrupt-') === 0; }));
+
+      var s3 = fakeStore(false);
+      s3.setItem(ST.KEY, JSON.stringify({ schemaVersion: 99, items: [] }));
+      check('unknown schemaVersion starts empty', ST.load(s3).items.length === 0);
+
+      check('save returns false when storage throws', ST.save(state, fakeStore(true)) === false);
+
+      check('validateBackup accepts a good backup', ST.validateBackup(state) === null);
+      check('validateBackup rejects wrong version', ST.validateBackup({ schemaVersion: 2, items: [] }) !== null);
+      check('validateBackup rejects bad history', ST.validateBackup({
+        schemaVersion: 1,
+        items: [{ id: 'y', name: 'Bad', createdDate: '2026-11-28', archivedDate: null, frequency: { type: 'daily' }, history: { '2026-11-28': 'maybe' } }]
+      }) !== null);
+      check('validateBackup rejects duplicate ids', ST.validateBackup({
+        schemaVersion: 1,
+        items: [state.items[0], state.items[0]]
+      }) !== null);
+
+      // ---- report ----
+      var failed = results.filter(function (r) { return !r.ok; });
+      var list = document.getElementById('results');
+      results.forEach(function (r) {
+        var li = document.createElement('li');
+        li.className = r.ok ? 'pass' : 'fail';
+        li.textContent = (r.ok ? 'PASS  ' : 'FAIL  ') + r.name;
+        list.appendChild(li);
+      });
+      document.getElementById('summary').textContent =
+        failed.length === 0
+          ? 'All ' + results.length + ' tests passed.'
+          : failed.length + ' of ' + results.length + ' tests FAILED.';
+    })();
+  </script>
+</body>
+</html>

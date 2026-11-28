@@ -1,0 +1,405 @@
+/*
+ * UI controller. Builds DOM with textContent (never innerHTML with user data).
+ */
+(function (ns) {
+  'use strict';
+
+  if (!document.getElementById('view-today')) return;
+
+  var D = ns.dates;
+  var S = ns.schedule;
+  var ST = ns.storage;
+
+  var WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+  var WEEK_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  var state = ST.load();
+  var currentView = 'today'; // 'today' | 'items' | 'form'
+  var listView = 'today';    // the list view to return to after the form
+  var dayOffset = 0;         // 0 = today, -1 = yesterday
+  var editingId = null;
+  var lastDate = D.today();
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function has(obj, key) {
+    return Object.prototype.hasOwnProperty.call(obj, key);
+  }
+
+  function el(tag, props, children) {
+    var node = document.createElement(tag);
+    if (props) {
+      Object.keys(props).forEach(function (k) {
+        var v = props[k];
+        if (k === 'text') node.textContent = v;
+        else if (k === 'className') node.className = v;
+        else if (k.indexOf('on') === 0) node.addEventListener(k.slice(2), v);
+        else node.setAttribute(k, String(v));
+      });
+    }
+    (children || []).forEach(function (c) {
+      if (c) node.appendChild(c);
+    });
+    return node;
+  }
+
+  function newId() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      return window.crypto.randomUUID();
+    }
+    return Date.now().toString(36) + Math.random().toString(36).slice(2);
+  }
+
+  function viewDate() {
+    return dayOffset === 0 ? D.today() : D.addDays(D.today(), -1);
+  }
+
+  function notice(msg) {
+    $('notice').textContent = msg || '';
+  }
+
+  function persist() {
+    if (ST.save(state)) {
+      notice('');
+    } else {
+      notice('Could not save. Browser storage may be full or blocked.');
+    }
+  }
+
+  // ---- Today view -------------------------------------------------------
+
+  function setMark(item, date, status) {
+    if (has(item.history, date) && item.history[date] === status) {
+      delete item.history[date];
+    } else {
+      item.history[date] = status;
+    }
+    persist();
+    render();
+  }
+
+  function todayRow(item, date) {
+    var current = has(item.history, date) ? item.history[date] : null;
+    function markButton(status, label) {
+      return el('button', {
+        type: 'button',
+        className: 'mark mark-' + status,
+        'aria-pressed': current === status,
+        text: label,
+        onclick: function () { setMark(item, date, status); }
+      });
+    }
+    return el('li', { className: 'item' }, [
+      el('div', { className: 'item-name', text: item.name }),
+      el('div', { className: 'item-meta', text: S.describeFrequency(item.frequency) }),
+      el('div', { className: 'marks' }, [
+        markButton('done', 'Done'),
+        markButton('not_done', 'Not done'),
+        markButton('skipped', 'Skip')
+      ])
+    ]);
+  }
+
+  function renderToday() {
+    var date = viewDate();
+    var list = $('today-list');
+    list.innerHTML = '';
+    $('day-label').textContent = (dayOffset === 0 ? 'Today' : 'Yesterday') + ' · ' + date;
+    $('day-toggle').textContent = dayOffset === 0 ? 'Edit yesterday' : 'Back to today';
+
+    var due = state.items.filter(function (i) { return S.isDue(i, date); });
+    if (due.length === 0) {
+      list.appendChild(el('li', { className: 'empty', text: 'Nothing due on this day.' }));
+    }
+    due.forEach(function (item) {
+      list.appendChild(todayRow(item, date));
+    });
+  }
+
+  function renderBanner() {
+    var t = D.today();
+    var due = state.items.filter(function (i) { return S.isDue(i, t); });
+    var open = due.filter(function (i) { return !has(i.history, t); }).length;
+    var text;
+    if (due.length === 0) text = 'Nothing due today';
+    else if (open === 0) text = 'All done for today';
+    else text = open + (open === 1 ? ' item' : ' items') + ' left today';
+    $('banner').textContent = text;
+  }
+
+  // ---- All items view ---------------------------------------------------
+
+  function itemRow(item, archived) {
+    var actions = archived
+      ? [el('button', {
+          type: 'button',
+          className: 'btn-danger',
+          text: 'Delete permanently',
+          onclick: function () { deleteItem(item); }
+        })]
+      : [
+          el('button', {
+            type: 'button',
+            className: 'btn-ghost',
+            text: 'Edit',
+            onclick: function () { openForm(item); }
+          }),
+          el('button', {
+            type: 'button',
+            className: 'btn-ghost',
+            text: 'Archive',
+            onclick: function () { archiveItem(item); }
+          })
+        ];
+    return el('li', { className: 'item' }, [
+      el('div', { className: 'item-name', text: item.name }),
+      el('div', { className: 'item-meta', text: S.describeFrequency(item.frequency) }),
+      el('div', { className: 'marks' }, actions)
+    ]);
+  }
+
+  function renderItems() {
+    var active = $('items-list');
+    var archived = $('archived-list');
+    active.innerHTML = '';
+    archived.innerHTML = '';
+
+    var activeItems = state.items.filter(function (i) { return !i.archivedDate; });
+    var archivedItems = state.items.filter(function (i) { return !!i.archivedDate; });
+
+    if (activeItems.length === 0) {
+      active.appendChild(el('li', { className: 'empty', text: 'No routines yet. Create one with "New routine".' }));
+    }
+    activeItems.forEach(function (item) { active.appendChild(itemRow(item, false)); });
+
+    if (archivedItems.length === 0) {
+      archived.appendChild(el('li', { className: 'empty', text: 'Nothing archived.' }));
+    }
+    archivedItems.forEach(function (item) { archived.appendChild(itemRow(item, true)); });
+  }
+
+  function archiveItem(item) {
+    if (!confirm('Archive "' + item.name + '"? It stops appearing from today on. Its history is kept.')) return;
+    item.archivedDate = D.today();
+    persist();
+    render();
+  }
+
+  function deleteItem(item) {
+    if (!confirm('Delete "' + item.name + '" and its whole history? This cannot be undone.')) return;
+    state.items = state.items.filter(function (i) { return i.id !== item.id; });
+    persist();
+    render();
+  }
+
+  // ---- Form -------------------------------------------------------------
+
+  function buildWeekdayChips() {
+    var box = $('f-weekdays');
+    box.innerHTML = '';
+    WEEK_ORDER.forEach(function (day) {
+      box.appendChild(el('label', { className: 'chip' }, [
+        el('input', { type: 'checkbox', value: day }),
+        document.createTextNode(WEEK_NAMES[day])
+      ]));
+    });
+  }
+
+  function updateTypeFields() {
+    var type = $('f-type').value;
+    $('f-weekly').hidden = type !== 'weekly';
+    $('f-interval-wrap').hidden = type !== 'interval';
+    $('f-start-wrap').hidden = type !== 'interval';
+  }
+
+  function showFormError(msg) {
+    $('f-error').textContent = msg;
+  }
+
+  function openForm(item) {
+    editingId = item ? item.id : null;
+    listView = currentView === 'form' ? listView : currentView;
+    $('form-title').textContent = item ? 'Edit routine' : 'New routine';
+    $('f-name').value = item ? item.name : '';
+    var f = item ? item.frequency : { type: 'daily' };
+    $('f-type').value = f.type;
+    $('f-every').value = f.type === 'interval' ? f.everyDays : 2;
+    $('f-start').value = f.type === 'interval' ? f.startDate : D.today();
+    var checked = f.type === 'weekly' ? f.weekdays : [];
+    document.querySelectorAll('#f-weekdays input').forEach(function (c) {
+      c.checked = checked.indexOf(Number(c.value)) !== -1;
+    });
+    showFormError('');
+    updateTypeFields();
+    showView('form');
+    $('f-name').focus();
+  }
+
+  function closeForm() {
+    editingId = null;
+    showView(listView);
+  }
+
+  function readFrequency() {
+    var type = $('f-type').value;
+    if (type === 'daily') return { type: 'daily' };
+    if (type === 'weekly') {
+      var days = Array.prototype.map.call(
+        document.querySelectorAll('#f-weekdays input:checked'),
+        function (c) { return Number(c.value); }
+      ).sort(function (a, b) { return a - b; });
+      return { type: 'weekly', weekdays: days };
+    }
+    return {
+      type: 'interval',
+      everyDays: Number($('f-every').value),
+      startDate: $('f-start').value
+    };
+  }
+
+  function onFormSubmit(event) {
+    event.preventDefault();
+    var name = $('f-name').value.trim();
+    if (!name) {
+      showFormError('Enter a name.');
+      return;
+    }
+    var frequency = readFrequency();
+    var error = S.validateFrequency(frequency);
+    if (error) {
+      showFormError(error);
+      return;
+    }
+
+    if (editingId) {
+      var item = state.items.find(function (i) { return i.id === editingId; });
+      if (item) {
+        item.name = name;
+        item.frequency = frequency;   // id, createdDate and history are kept
+      }
+    } else {
+      state.items.push({
+        id: newId(),
+        name: name,
+        frequency: frequency,
+        createdDate: D.today(),
+        archivedDate: null,
+        history: {}
+      });
+    }
+    persist();
+    closeForm();
+    render();
+  }
+
+  // ---- Backup -----------------------------------------------------------
+
+  function backupMessage(msg) {
+    $('backup-msg').textContent = msg;
+  }
+
+  function exportData() {
+    var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = el('a', { href: url, download: 'routine-os-backup-' + D.today() + '.json' });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function importFile(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var data;
+      try {
+        data = JSON.parse(reader.result);
+      } catch (e) {
+        backupMessage('The file is not valid JSON. Nothing was changed.');
+        return;
+      }
+      var error = ST.validateBackup(data);
+      if (error) {
+        backupMessage(error + ' Nothing was changed.');
+        return;
+      }
+      if (!confirm('Replace all current data with this backup? This cannot be undone.')) {
+        backupMessage('Import cancelled.');
+        return;
+      }
+      state = data;
+      persist();
+      render();
+      backupMessage('Backup imported.');
+    };
+    reader.onerror = function () {
+      backupMessage('Could not read the file. Nothing was changed.');
+    };
+    reader.readAsText(file);
+  }
+
+  // ---- Views and refresh ------------------------------------------------
+
+  function showView(name) {
+    currentView = name;
+    $('view-today').hidden = name !== 'today';
+    $('view-items').hidden = name !== 'items';
+    $('form-section').hidden = name !== 'form';
+    $('tab-today').setAttribute('aria-pressed', String(name === 'today'));
+    $('tab-items').setAttribute('aria-pressed', String(name === 'items'));
+    render();
+  }
+
+  function render() {
+    renderBanner();
+    if (currentView === 'today') renderToday();
+    if (currentView === 'items') renderItems();
+  }
+
+  // Roll over to the new day when the date changes while the page is open.
+  function refresh() {
+    var t = D.today();
+    if (t !== lastDate) {
+      lastDate = t;
+      dayOffset = 0;
+    }
+    if (currentView === 'form') {
+      renderBanner();   // do not rebuild the form while the user is typing
+    } else {
+      render();
+    }
+  }
+
+  // ---- Wiring -----------------------------------------------------------
+
+  $('tab-today').addEventListener('click', function () {
+    dayOffset = 0;
+    showView('today');
+  });
+  $('tab-items').addEventListener('click', function () { showView('items'); });
+  $('day-toggle').addEventListener('click', function () {
+    dayOffset = dayOffset === 0 ? -1 : 0;
+    renderToday();
+  });
+  $('btn-new').addEventListener('click', function () { openForm(null); });
+  $('f-type').addEventListener('change', updateTypeFields);
+  $('f-cancel').addEventListener('click', closeForm);
+  $('item-form').addEventListener('submit', onFormSubmit);
+  $('btn-export').addEventListener('click', exportData);
+  $('file-import').addEventListener('change', function (event) {
+    var file = event.target.files && event.target.files[0];
+    event.target.value = '';   // allow importing the same file again later
+    if (file) importFile(file);
+  });
+
+  window.addEventListener('focus', refresh);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') refresh();
+  });
+  setInterval(refresh, 60000);
+
+  buildWeekdayChips();
+  showView('today');
+})(window.RoutineOS = window.RoutineOS || {});

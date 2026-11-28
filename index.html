@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A simple routine tracker that runs in your browser. No account, no server.">
+  <title>Routine OS</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Routine OS</h1>
+    <p id="banner" class="banner" role="status" aria-live="polite"></p>
+  </header>
+
+  <nav class="tabs" aria-label="Views">
+    <button type="button" id="tab-today" class="tab" aria-pressed="true">Today</button>
+    <button type="button" id="tab-items" class="tab" aria-pressed="false">All routines</button>
+  </nav>
+
+  <main>
+    <p id="notice" class="notice" role="alert"></p>
+
+    <section id="view-today" aria-label="Today">
+      <div class="row-between">
+        <h2 id="day-label"></h2>
+        <button type="button" id="day-toggle" class="btn-ghost">Edit yesterday</button>
+      </div>
+      <ul id="today-list" class="list"></ul>
+    </section>
+
+    <section id="view-items" aria-label="All routines" hidden>
+      <div class="row-between">
+        <h2>Routines</h2>
+        <button type="button" id="btn-new" class="btn">New routine</button>
+      </div>
+      <ul id="items-list" class="list"></ul>
+      <details class="archived">
+        <summary>Archived</summary>
+        <ul id="archived-list" class="list"></ul>
+      </details>
+    </section>
+
+    <section id="form-section" aria-labelledby="form-title" hidden>
+      <h2 id="form-title">New routine</h2>
+      <form id="item-form" novalidate>
+        <label class="field">
+          <span>Name</span>
+          <input id="f-name" type="text" maxlength="80" autocomplete="off">
+        </label>
+
+        <label class="field">
+          <span>Frequency</span>
+          <select id="f-type">
+            <option value="daily">Every day</option>
+            <option value="weekly">On chosen weekdays</option>
+            <option value="interval">Every N days</option>
+          </select>
+        </label>
+
+        <fieldset id="f-weekly" class="field" hidden>
+          <legend>Weekdays</legend>
+          <div id="f-weekdays" class="chips"></div>
+        </fieldset>
+
+        <label id="f-interval-wrap" class="field" hidden>
+          <span>Every how many days</span>
+          <input id="f-every" type="number" min="1" max="365" step="1" inputmode="numeric">
+        </label>
+
+        <label id="f-start-wrap" class="field" hidden>
+          <span>Start date</span>
+          <input id="f-start" type="date">
+        </label>
+
+        <p id="f-error" class="error" role="alert"></p>
+
+        <div class="form-actions">
+          <button type="submit" class="btn">Save</button>
+          <button type="button" id="f-cancel" class="btn-ghost">Cancel</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="backup" aria-labelledby="backup-title">
+      <h2 id="backup-title">Backup</h2>
+      <p class="muted">Your routines are stored only in this browser. Export a backup now and then.</p>
+      <div class="form-actions">
+        <button type="button" id="btn-export" class="btn-ghost">Export JSON</button>
+        <label class="btn-ghost file-label">
+          Import JSON
+          <input id="file-import" type="file" accept="application/json,.json" hidden>
+        </label>
+      </div>
+      <p id="backup-msg" class="muted" role="status"></p>
+    </section>
+  </main>
+
+  <script src="js/dates.js"></script>
+  <script src="js/schedule.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
