@@ -30,7 +30,8 @@ jobs:
 
   browser-tests:
     name: Browser tests (Firefox)
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.56.1 does not support the newer ubuntu-latest image.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
