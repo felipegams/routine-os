@@ -468,3 +468,25 @@ input, select {
 
 .backup { border-top: 1px solid var(--line); padding-top: 16px; }
 .backup p { margin: 8px 0; }
+
+/* Tablet: a wider page with 24px gutters, and a slightly larger day strip. Columns stay the same. */
+@media (min-width: 768px) {
+  :root {
+    --page-max: 720px;
+  }
+  .app-header,
+  main {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+  /* 48px = the 24px gutter on each side, so the panel lines up with the header and main content. */
+  .theme-panel {
+    max-width: calc(var(--page-max) - 48px);
+  }
+  .day-strip {
+    gap: 6px;
+  }
+  .day-chip {
+    font-size: 0.85rem;
+  }
+}

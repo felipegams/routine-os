@@ -406,6 +406,64 @@ async function main() {
       record('page width: theme panel right edge is 344px at 360px', panelRight === 344, String(panelRight));
       await context.close();
     }
+
+    // 10. Tablet layout at 768px: no horizontal scroll, one header row, edges line up, 44px theme button.
+    {
+      const context = await browser.newContext({ viewport: { width: 768, height: 800 } });
+      const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', (err) => errors.push(err.message));
+      await page.goto(pageUrl('index.html'));
+      await saveRoutine(page, 'Tablet check', 'daily');
+      // Routines is a toggle: press it again to return to the Days view.
+      if (await page.isVisible('#view-items')) {
+        await page.click('#tab-items');
+      }
+      const noScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+      record('tablet 768: no horizontal scroll in the Days view', await noScroll());
+      await page.click('#tab-items');
+      record('tablet 768: no horizontal scroll in the Routines view', await noScroll());
+      await openNewRoutine(page);
+      record('tablet 768: no horizontal scroll in the form view', await noScroll());
+
+      // Reloading returns to the Days view. Open the theme panel to measure it.
+      await page.goto(pageUrl('index.html'));
+      await page.click('#theme-btn');
+      record('tablet 768: no horizontal scroll with the theme panel open', await noScroll());
+
+      const layout = await page.evaluate(() => {
+        const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+        const title = box('.app-header h1');
+        const theme = box('#theme-btn');
+        const tab = box('#tab-items');
+        const centre = (r) => r.top + r.height / 2;
+        const header = { left: title.left, right: tab.right };
+        const main = { left: box('#day-strip').left, right: box('#day-strip').right };
+        const panel = { left: box('#theme-panel').left, right: box('#theme-panel').right };
+        return {
+          centres: [centre(title), centre(theme), centre(tab)],
+          themeWidth: theme.width,
+          themeHeight: theme.height,
+          header,
+          main,
+          panel,
+        };
+      });
+      const spread = (values) => Math.max(...values) - Math.min(...values);
+      const centreSpread = spread(layout.centres);
+      record('tablet 768: header items share one row (centres within 2px)', centreSpread <= 2,
+        JSON.stringify(layout.centres));
+      record('tablet 768: theme button is at least 44x44',
+        layout.themeWidth >= 44 && layout.themeHeight >= 44, `${layout.themeWidth}x${layout.themeHeight}`);
+      const lefts = [layout.header.left, layout.main.left, layout.panel.left];
+      const rights = [layout.header.right, layout.main.right, layout.panel.right];
+      record('tablet 768: left edges of header, main and theme panel within 1px', spread(lefts) <= 1,
+        JSON.stringify(layout));
+      record('tablet 768: right edges of header, main and theme panel within 1px', spread(rights) <= 1,
+        JSON.stringify(layout));
+      record('tablet 768: no page errors', errors.length === 0, errors.join('; '));
+      await context.close();
+    }
   } finally {
     await browser.close();
   }
