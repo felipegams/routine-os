@@ -64,6 +64,15 @@
       check('isDateStr accepts valid date', D.isDateStr('2028-02-29'));
       check('isDateStr rejects invalid calendar date', !D.isDateStr('2026-02-30'));
       check('isDateStr rejects wrong format', !D.isDateStr('28/11/2026'));
+      check('stripDays 7 days ends on today', JSON.stringify(D.stripDays('2026-11-28', 7)) === JSON.stringify(['2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28']));
+      check('stripDays crosses month end', JSON.stringify(D.stripDays('2026-03-02', 4)) === JSON.stringify(['2026-02-27', '2026-02-28', '2026-03-01', '2026-03-02']));
+      check('stripDays crosses year end', JSON.stringify(D.stripDays('2027-01-02', 3)) === JSON.stringify(['2026-12-31', '2027-01-01', '2027-01-02']));
+      check('stripDays 1 day is just today', JSON.stringify(D.stripDays('2026-11-28', 1)) === JSON.stringify(['2026-11-28']));
+      check('isEditable true for today', D.isEditable('2026-11-28', '2026-11-28'));
+      check('isEditable true for yesterday', D.isEditable('2026-11-27', '2026-11-28'));
+      check('isEditable true for yesterday across year end', D.isEditable('2026-12-31', '2027-01-01'));
+      check('isEditable false for two days ago', !D.isEditable('2026-11-26', '2026-11-28'));
+      check('isEditable false for tomorrow', !D.isEditable('2026-11-29', '2026-11-28'));
 
       // ---- schedule ----
       var daily = { id: 'a', name: 'Water', createdDate: '2026-11-28', archivedDate: null, history: {}, frequency: { type: 'daily' } };

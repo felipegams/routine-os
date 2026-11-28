@@ -46,6 +46,20 @@
     return toDateStr(new Date());
   }
 
+  // Returns n date strings ending with `today`, oldest first.
+  function stripDays(today, n) {
+    var days = [];
+    for (var i = n - 1; i >= 0; i--) {
+      days.push(addDays(today, -i));
+    }
+    return days;
+  }
+
+  // True only for `today` and the day before `today`.
+  function isEditable(date, today) {
+    return date === today || date === addDays(today, -1);
+  }
+
   ns.dates = {
     isDateStr: isDateStr,
     toDateStr: toDateStr,
@@ -53,6 +67,8 @@
     daysBetween: daysBetween,
     weekdayOf: weekdayOf,
     addDays: addDays,
-    today: today
+    today: today,
+    stripDays: stripDays,
+    isEditable: isEditable
   };
 })(window.RoutineOS = window.RoutineOS || {});
