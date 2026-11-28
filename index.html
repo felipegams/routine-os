@@ -10,21 +10,17 @@
 <body>
   <header class="app-header">
     <h1>Routine OS</h1>
+    <button type="button" id="tab-items" class="tab" aria-pressed="false">Routines</button>
     <p id="banner" class="banner" role="status" aria-live="polite"></p>
   </header>
-
-  <nav class="tabs" aria-label="Views">
-    <button type="button" id="tab-today" class="tab" aria-pressed="true">Today</button>
-    <button type="button" id="tab-items" class="tab" aria-pressed="false">All routines</button>
-  </nav>
 
   <main>
     <p id="notice" class="notice" role="alert"></p>
 
     <section id="view-today" aria-label="Today">
+      <nav id="day-strip" class="day-strip" aria-label="Days"></nav>
       <div class="row-between">
         <h2 id="day-label"></h2>
-        <button type="button" id="day-toggle" class="btn-ghost">Edit yesterday</button>
       </div>
       <ul id="today-list" class="list"></ul>
     </section>

@@ -113,12 +113,40 @@
     return WEEK_NAMES[D.weekdayOf(date)] + ' ' + date;
   }
 
+  function stripLabel(date) {
+    return WEEK_NAMES[D.weekdayOf(date)] + ' ' + Number(date.slice(8, 10));
+  }
+
+  function renderStrip() {
+    var strip = $('day-strip');
+    var today = D.today();
+    strip.innerHTML = '';
+    D.stripDays(today, 7).forEach(function (date) {
+      var isDue = state.items.some(function (i) { return S.isDue(i, date); });
+      var classes = ['day-chip'];
+      if (date === today) classes.push('is-today');
+      if (!isDue) classes.push('is-muted');
+      strip.appendChild(el('button', {
+        type: 'button',
+        className: classes.join(' '),
+        'aria-pressed': date === selectedDate,
+        'aria-label': WEEK_NAMES[D.weekdayOf(date)] + ' ' + date,
+        text: stripLabel(date),
+        onclick: function () {
+          selectedDate = date;
+          renderToday();
+          renderStrip();
+        }
+      }));
+    });
+  }
+
   function renderToday() {
     var date = viewDate();
     var list = $('today-list');
     list.innerHTML = '';
     $('day-label').textContent = dayHeading(date);
-    $('day-toggle').textContent = date === D.today() ? 'Edit yesterday' : 'Back to today';
+    renderStrip();
 
     var due = state.items.filter(function (i) { return S.isDue(i, date); });
     if (due.length === 0) {
@@ -358,7 +386,6 @@
     $('view-today').hidden = name !== 'today';
     $('view-items').hidden = name !== 'items';
     $('form-section').hidden = name !== 'form';
-    $('tab-today').setAttribute('aria-pressed', String(name === 'today'));
     $('tab-items').setAttribute('aria-pressed', String(name === 'items'));
     render();
   }
@@ -375,6 +402,7 @@
     if (t !== lastDate) {
       lastDate = t;
       selectedDate = t;
+      renderStrip();
     }
     if (currentView === 'form') {
       renderBanner();   // do not rebuild the form while the user is typing
@@ -385,15 +413,7 @@
 
   // ---- Wiring -----------------------------------------------------------
 
-  $('tab-today').addEventListener('click', function () {
-    selectedDate = D.today();
-    showView('today');
-  });
   $('tab-items').addEventListener('click', function () { showView('items'); });
-  $('day-toggle').addEventListener('click', function () {
-    selectedDate = selectedDate === D.today() ? D.addDays(D.today(), -1) : D.today();
-    renderToday();
-  });
   $('btn-new').addEventListener('click', function () { openForm(null); });
   $('f-type').addEventListener('change', updateTypeFields);
   $('f-cancel').addEventListener('click', closeForm);
