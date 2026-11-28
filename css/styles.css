@@ -216,9 +216,13 @@ main {
 
 /* Header theme button and panel. */
 .icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 44px;
   min-width: 44px;
-  padding: 0;
+  /* The U+25D0 glyph sits about 3.5px below centre in its fallback font; the bottom padding lifts it. */
+  padding: 0 0 7px;
   font: inherit;
   font-size: 22px;
   line-height: 1;
