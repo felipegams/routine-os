@@ -54,6 +54,16 @@ To check the logic, open `tests.html`. Every test should show PASS.
 
 Routines are stored in **this browser only**, under the key `routine-os:v1`. Data does not sync between devices, and it can be lost if you clear site data or use a private window. Export a backup from the Backup section regularly.
 
+The app keeps three keys in the browser's localStorage:
+
+| Key | What it holds | Part of the backup? |
+|---|---|---|
+| `routine-os:v1` | Routines, their frequency and history (schema version 1) | Yes, this is the whole backup |
+| `routine-os:theme` | The chosen colour theme | No |
+| `routine-os:lang` | The chosen language (pt-BR by default) | No |
+
+For developers: any change to the shape of `routine-os:v1` needs a migration in `js/storage.js` and an updated backup validator. Test migrations against an exported v1 file before release. Changing `routine-os:theme` or `routine-os:lang` needs no migration.
+
 ## Project layout
 
 ```
