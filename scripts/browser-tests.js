@@ -606,7 +606,7 @@ async function main() {
           const text = (el.getAttribute('aria-label') || el.textContent).trim().slice(0, 30);
           return { element: id + ' "' + text + '"', width: r.width, height: r.height };
         });
-        return { checked: sizes.length, small: sizes.filter((s) => Math.round(s.width) < 44 || Math.round(s.height) < 44) };
+        return { checked: sizes.length, small: sizes.filter((s) => s.width < 44 || s.height < 44) };
       });
       const checkTargets = async (view) => {
         const { checked, small } = await tapTargets();
