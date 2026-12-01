@@ -1,6 +1,6 @@
 # Process addendum: routine-os
 
-This file holds the delivery process for this repository. References to numbered workflows (01–07) point to the owner's general process, which is not stored here. Where the two differ, this file applies to this repository.
+This file holds the project-specific details for the delivery process. The general rules are in the process folder of the owner's workspace (`~/Projetos/process`, README and workflows 01–07). Where this file and the general rules differ, this file applies to this repository only.
 
 Status: DRAFT, for review
 
@@ -51,15 +51,6 @@ One person holds all four gates for now.
 - `routine-os:theme` holds the chosen colour theme. It is a UI preference, not part of the stored data, so the backup does not include it.
 - `routine-os:lang` holds the chosen language (`pt-BR` or `en`, default `pt-BR`). Like the theme, it is a UI preference and is not part of the backup.
 - The theme and language keys have no migration and no backup validation. Changing their values needs no data change.
-
-## Working with Claude Code
-
-- Work on a `feature/`, `fix/` or `chore/` branch, never directly on `main`.
-- After the plan is approved, feature implementation is delegated to the developer agent (`senior-dev` or `junior-dev`).
-- No commit, push or PR without the human's go-ahead.
-- Bump `VERSION` in every fix (patch) and feature (minor). Docs-only chores do not bump it.
-- Checks before a PR: `node scripts/run-tests.js` (logic tests), `node --check js/*.js js/i18n/*.js` (syntax). CI also runs `node scripts/browser-tests.js` (Firefox).
-- If this file does not cover the task, say so and ask before changing anything.
 
 ## Known gaps
 
