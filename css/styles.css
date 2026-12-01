@@ -220,6 +220,8 @@ main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 44px;
+  height: 44px;
   min-height: 44px;
   min-width: 44px;
   /* The U+25D0 glyph sits about 3.5px below centre in its fallback font; the bottom padding lifts it. */
