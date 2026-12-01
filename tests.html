@@ -18,6 +18,9 @@
   <p id="summary">Running…</p>
   <ul id="results"></ul>
 
+  <script src="js/i18n.js"></script>
+  <script src="js/i18n/pt-BR.js"></script>
+  <script src="js/i18n/en.js"></script>
   <script src="js/dates.js"></script>
   <script src="js/schedule.js"></script>
   <script src="js/storage.js"></script>
@@ -106,8 +109,8 @@
       check('validate: everyDays 2.5 rejected', S.validateFrequency({ type: 'interval', everyDays: 2.5, startDate: '2026-11-28' }) !== null);
       check('validate: bad startDate rejected', S.validateFrequency({ type: 'interval', everyDays: 2, startDate: 'soon' }) !== null);
       check('validate: unknown type rejected', S.validateFrequency({ type: 'monthly' }) !== null);
-      check('describe weekly in Monday-first order', S.describeFrequency({ type: 'weekly', weekdays: [4, 2, 0] }) === 'Tue, Thu, Sun');
-      check('describe interval', S.describeFrequency({ type: 'interval', everyDays: 3, startDate: '2026-11-28' }) === 'Every 3 days');
+      check('describe weekly in Monday-first order', S.describeFrequency({ type: 'weekly', weekdays: [4, 2, 0] }) === 'Ter, Qui, Dom');
+      check('describe interval', S.describeFrequency({ type: 'interval', everyDays: 3, startDate: '2026-11-28' }) === 'A cada 3 dias');
 
       // ---- storage ----
       var s1 = fakeStore(false);
@@ -164,6 +167,42 @@
         schemaVersion: 1,
         items: [state.items[0], state.items[0]]
       }) !== null);
+
+      // ---- i18n ----
+      var I = ns.i18n;
+      var lstore = fakeStore(false);
+      check('i18n: default locale is pt-BR', I.locale() === 'pt-BR' && I.DEFAULT === 'pt-BR');
+      check('i18n: t returns pt-BR text by default', I.t('btn.save') === 'Salvar');
+      check('i18n: t interpolates {n}', I.t('freq.every.other', { n: 5 }) === 'A cada 5 dias');
+      check('i18n: missing key returns the key', (function () {
+        var w = console.warn; console.warn = function () {};
+        try { return I.t('no.such.key') === 'no.such.key'; } finally { console.warn = w; }
+      })());
+      check('i18n: plural pt-BR picks one and other', I.plural('banner.left', 1) === '1 item restante hoje' && I.plural('banner.left', 2) === '2 itens restantes hoje');
+      I.set('en');
+      check('i18n: set en switches t', I.locale() === 'en' && I.t('btn.save') === 'Save');
+      check('i18n: plural en picks one and other', I.plural('banner.left', 1) === I.t('banner.left.one', { n: 1 }) && I.plural('banner.left', 2) === I.t('banner.left.other', { n: 2 }) && I.t('banner.left.one') !== I.t('banner.left.other'));
+      I.set('pt-BR');
+      ['pt-BR', 'en'].forEach(function (loc) {
+        var ls = fakeStore(false);
+        check('i18n: write/read round-trip for ' + loc, I.write(ls, loc) === true && I.read(ls) === loc && ls.getItem('routine-os:lang') === loc);
+        I.set(loc);
+        check('i18n: set(' + loc + ') makes it current', I.locale() === loc);
+        I.set('pt-BR');
+      });
+      check('i18n: read gives pt-BR for a missing value', I.read(fakeStore(false)) === 'pt-BR');
+      var badStore = fakeStore(false);
+      badStore.setItem('routine-os:lang', 'xx');
+      check('i18n: read gives pt-BR for a bad value', I.read(badStore) === 'pt-BR');
+      I.write(lstore, 'en');
+      check('i18n: write never writes routine-os:v1', lstore.getItem('routine-os:v1') === null && Object.keys(lstore._data).join() === 'routine-os:lang');
+      check('i18n: write reports failure on a blocked store', I.write(fakeStore(true), 'en') === false);
+      check('i18n: pt-BR and en are both registered', I.locales().indexOf('pt-BR') !== -1 && I.locales().indexOf('en') !== -1);
+
+      check('i18n: every en key exists in pt-BR and the reverse', (function () {
+        var a = I.keys('pt-BR'), b = I.keys('en');
+        return a.length > 0 && a.every(function (k) { return b.indexOf(k) !== -1; }) && b.every(function (k) { return a.indexOf(k) !== -1; });
+      })());
 
       // ---- report ----
       var failed = results.filter(function (r) { return !r.ok; });

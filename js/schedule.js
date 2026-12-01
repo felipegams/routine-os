@@ -10,7 +10,7 @@
   'use strict';
 
   var D = ns.dates;
-  var WEEK_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  function T(key, params) { return ns.i18n.t(key, params); }
 
   // Monday-first order for display; Sunday (0) goes last.
   function displayOrder(day) {
@@ -18,19 +18,19 @@
   }
 
   function validateFrequency(f) {
-    if (!f || typeof f !== 'object') return 'Missing frequency.';
+    if (!f || typeof f !== 'object') return T('err.frequency.missing');
 
     if (f.type === 'daily') return null;
 
     if (f.type === 'weekly') {
       if (!Array.isArray(f.weekdays) || f.weekdays.length === 0) {
-        return 'Choose at least one weekday.';
+        return T('err.weekday.none');
       }
       var seen = {};
       for (var i = 0; i < f.weekdays.length; i++) {
         var d = f.weekdays[i];
-        if (!Number.isInteger(d) || d < 0 || d > 6) return 'Invalid weekday.';
-        if (seen[d]) return 'Duplicate weekday.';
+        if (!Number.isInteger(d) || d < 0 || d > 6) return T('err.weekday.invalid');
+        if (seen[d]) return T('err.weekday.duplicate');
         seen[d] = true;
       }
       return null;
@@ -38,28 +38,28 @@
 
     if (f.type === 'interval') {
       if (!Number.isInteger(f.everyDays) || f.everyDays < 1 || f.everyDays > 365) {
-        return 'Enter a whole number of days between 1 and 365.';
+        return T('err.every');
       }
-      if (!D.isDateStr(f.startDate)) return 'Enter a valid start date.';
+      if (!D.isDateStr(f.startDate)) return T('err.start');
       return null;
     }
 
-    return 'Unknown frequency type.';
+    return T('err.frequency.type');
   }
 
   function describeFrequency(f) {
-    if (f.type === 'daily') return 'Every day';
+    if (f.type === 'daily') return T('freq.daily');
     if (f.type === 'weekly') {
       return f.weekdays
         .slice()
         .sort(function (a, b) { return displayOrder(a) - displayOrder(b); })
-        .map(function (d) { return WEEK_NAMES[d]; })
+        .map(function (d) { return T('weekday.' + d); })
         .join(', ');
     }
     if (f.type === 'interval') {
-      return f.everyDays === 1 ? 'Every day' : 'Every ' + f.everyDays + ' days';
+      return ns.i18n.plural('freq.every', f.everyDays);
     }
-    return 'Unknown';
+    return T('freq.unknown');
   }
 
   function isDue(item, dateStr) {

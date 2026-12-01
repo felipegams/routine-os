@@ -62,8 +62,8 @@ async function main() {
 
     await saveRoutine(page, 'Daily stretch', 'daily');
     await saveRoutine(page, 'Weekday review', 'weekly', async (p) => {
-      await p.click('#f-weekdays label:has-text("Mon") input');
-      await p.click('#f-weekdays label:has-text("Wed") input');
+      await p.click('#f-weekdays input[value="1"]');
+      await p.click('#f-weekdays input[value="3"]');
     });
     await saveRoutine(page, 'Every three days', 'interval', async (p) => {
       await p.fill('#f-every', '3');

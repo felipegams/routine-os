@@ -175,12 +175,12 @@ h2 { font-size: 1.15rem; }
   max-width: var(--page-max);
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: center;
-  column-gap: 8px;
+  column-gap: 6px;
 }
 /* The title's bottom margin would push its text above the centre line of the buttons. */
-.app-header h1 { margin: 0; }
+.app-header h1 { margin: 0; white-space: nowrap; }
 
 .banner {
   grid-column: 1 / -1;
@@ -200,7 +200,7 @@ main {
   justify-self: end;
   min-height: 44px;
   min-width: 44px;
-  padding: 8px 14px;
+  padding: 8px 10px;
   font: inherit;
   font-size: 16px;
   border: 1px solid var(--line);
@@ -234,7 +234,7 @@ main {
   cursor: pointer;
 }
 /* The frame is on the panel, not the fieldset: a fieldset's border cuts through its legend. */
-.theme-panel {
+.choice-panel {
   width: calc(100% - 32px);
   max-width: calc(var(--page-max) - 32px);
   margin: 0 auto 8px;
@@ -244,24 +244,24 @@ main {
   background: var(--card);
   color: var(--fg);
 }
-.theme-panel fieldset {
+.choice-panel fieldset {
   margin: 0;
   padding: 0;
   border: 0;
   min-width: 0;
 }
-.theme-panel legend {
+.choice-panel legend {
   display: block;
   padding: 0;
   margin: 0 0 6px;
 }
-.theme-option {
+.choice-option {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 44px;
 }
-.theme-option input { width: 20px; height: 20px; margin: 0; }
+.choice-option input { width: 20px; height: 20px; margin: 0; }
 .app-footer { margin-top: 24px; }
 .app-footer p { margin: 0; }
 
@@ -481,7 +481,7 @@ input, select {
     padding-right: 24px;
   }
   /* 48px = the 24px gutter on each side, so the panel lines up with the header and main content. */
-  .theme-panel {
+  .choice-panel {
     max-width: calc(var(--page-max) - 48px);
   }
   .day-strip {

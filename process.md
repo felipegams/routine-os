@@ -49,7 +49,8 @@ One person holds all four gates for now.
 - User data lives only in the browser's localStorage, under the key `routine-os:v1`.
 - Any change to the stored shape needs a migration in `js/storage.js` and an updated backup validator. Test migrations against an exported v1 file before release.
 - `routine-os:theme` holds the chosen colour theme. It is a UI preference, not part of the stored data, so the backup does not include it.
-- The theme key has no migration and no backup validation. Changing its value needs no data change.
+- `routine-os:lang` holds the chosen language (`pt-BR` or `en`, default `pt-BR`). Like the theme, it is a UI preference and is not part of the backup.
+- The theme and language keys have no migration and no backup validation. Changing their values needs no data change.
 
 ## Known gaps
 
