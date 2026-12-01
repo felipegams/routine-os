@@ -402,7 +402,8 @@ async function main() {
       await saveRoutine(page, 'Lang seed', 'daily');
       const dataBefore = await page.evaluate(() => localStorage.getItem('routine-os:v1'));
       const box = await page.locator('#lang-btn').boundingBox();
-      record('language switch: button is at least 44x44', box && box.width >= 44 && box.height >= 44, JSON.stringify(box));
+      // Rounded: Firefox reports 43.99998 for a 44px box at a fractional x in the header grid.
+      record('language switch: button is at least 44x44', box && Math.round(box.width) >= 44 && Math.round(box.height) >= 44, JSON.stringify(box));
       record('language switch: default is pt-BR',
         (await page.evaluate(() => document.documentElement.lang)) === 'pt-BR' && (await page.textContent('#btn-new')) === 'Nova rotina');
       const noScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
@@ -504,7 +505,7 @@ async function main() {
       record('tablet 768: theme button is at least 44x44',
         layout.themeWidth >= 44 && layout.themeHeight >= 44, `${layout.themeWidth}x${layout.themeHeight}`);
       record('tablet 768: language button is at least 44x44',
-        layout.langWidth >= 44 && layout.langHeight >= 44, `${layout.langWidth}x${layout.langHeight}`);
+        Math.round(layout.langWidth) >= 44 && Math.round(layout.langHeight) >= 44, `${layout.langWidth}x${layout.langHeight}`);
       const lefts = [layout.header.left, layout.main.left, layout.panel.left];
       const rights = [layout.header.right, layout.main.right, layout.panel.right];
       record('tablet 768: left edges of header, main and theme panel within 1px', spread(lefts) <= 1,
@@ -542,9 +543,12 @@ async function main() {
       const layout = await page.evaluate(() => {
         const box = (sel) => document.querySelector(sel).getBoundingClientRect();
         const theme = box('#theme-btn');
+        const lang = box('#lang-btn');
         return {
           themeWidth: theme.width,
           themeHeight: theme.height,
+          langWidth: lang.width,
+          langHeight: lang.height,
           header: { left: box('.app-header h1').left, right: box('#tab-items').right },
           main: { left: box('#day-strip').left, right: box('#day-strip').right },
           panel: { left: box('#theme-panel').left, right: box('#theme-panel').right },
@@ -553,6 +557,8 @@ async function main() {
       const spread = (values) => Math.max(...values) - Math.min(...values);
       record('desktop 1280: theme button is at least 44x44',
         layout.themeWidth >= 44 && layout.themeHeight >= 44, `${layout.themeWidth}x${layout.themeHeight}`);
+      record('desktop 1280: language button is at least 44x44',
+        Math.round(layout.langWidth) >= 44 && Math.round(layout.langHeight) >= 44, `${layout.langWidth}x${layout.langHeight}`);
       record('desktop 1280: left edges of header, main and theme panel within 1px',
         spread([layout.header.left, layout.main.left, layout.panel.left]) <= 1, JSON.stringify(layout));
       record('desktop 1280: right edges of header, main and theme panel within 1px',
@@ -600,7 +606,7 @@ async function main() {
           const text = (el.getAttribute('aria-label') || el.textContent).trim().slice(0, 30);
           return { element: id + ' "' + text + '"', width: r.width, height: r.height };
         });
-        return { checked: sizes.length, small: sizes.filter((s) => s.width < 44 || s.height < 44) };
+        return { checked: sizes.length, small: sizes.filter((s) => Math.round(s.width) < 44 || Math.round(s.height) < 44) };
       });
       const checkTargets = async (view) => {
         const { checked, small } = await tapTargets();
