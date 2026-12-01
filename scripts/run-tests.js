@@ -26,7 +26,7 @@ const document = {
   }
 };
 
-const context = { document, console, Date, Math, JSON, Number, Object, Array, String, Error };
+const context = { document, console, Date, Intl, Math, JSON, Number, Object, Array, String, Error };
 context.window = context;
 vm.createContext(context);
 

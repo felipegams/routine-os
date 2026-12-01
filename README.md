@@ -13,9 +13,20 @@ A small routine and habit tracker that runs entirely in the browser. No account,
 - A banner shows how many due items are still open. It updates when you come back to the tab and when the date changes.
 - Edit or archive routines. Archived routines keep their history and can be deleted permanently from the Archived list.
 - Export a JSON backup and import it later.
-- Pick a colour theme: System, Light, Dark, Solarized Light or Solarized Dark.
+- Pick a colour theme: System, Light, Dark, Solarized Light or Solarized Dark. The choice is kept under `routine-os:theme`.
+- Pick a language with the globe button in the header. The choice is kept under `routine-os:lang`. Neither key is part of the backup.
 
 Solarized colours by Ethan Schoonover, MIT licence, https://ethanschoonover.com/solarized/
+
+## Languages
+
+Brazilian Portuguese (pt-BR) is the default. English is also available. The language choice does not change your data or the date format (`YYYY-MM-DD`).
+
+To add a language:
+
+1. Add `js/i18n/<locale>.js` that calls `RoutineOS.i18n.register('<locale>', { ... })` with every key from `js/i18n/pt-BR.js`.
+2. Add a `<script>` tag for it in `index.html` (and `tests.html`), after `js/i18n/pt-BR.js`.
+3. Add the locale to the language panel in `index.html` (a radio input named `lang`).
 
 ## Running it
 
@@ -49,6 +60,8 @@ Routines are stored in **this browser only**, under the key `routine-os:v1`. Dat
 index.html        page structure
 tests.html        logic tests, open in a browser
 css/styles.css    styles (mobile-first, dark mode via prefers-color-scheme)
+js/i18n.js        language module: t(), plural(), choice storage
+js/i18n/          one dictionary file per language (pt-BR.js, en.js)
 js/dates.js       date helpers (local "YYYY-MM-DD" strings)
 js/schedule.js    frequency rules and validation
 js/storage.js     localStorage load/save, migration, backup validation

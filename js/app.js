@@ -9,9 +9,17 @@
   var D = ns.dates;
   var S = ns.schedule;
   var ST = ns.storage;
+  var I = ns.i18n;
 
   var WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
-  var WEEK_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  function T(key, params) {
+    return I.t(key, params);
+  }
+
+  function wd(day) {
+    return T('weekday.' + day);
+  }
 
   var state = ST.load();
   var currentView = 'today'; // 'today' | 'items' | 'form'
@@ -65,7 +73,7 @@
     if (ST.save(state)) {
       notice('');
     } else {
-      notice('Could not save. Browser storage may be full or blocked.');
+      notice(T('err.save'));
     }
   }
 
@@ -102,23 +110,23 @@
       el('div', { className: 'item-name', text: item.name }),
       el('div', { className: 'item-meta', text: S.describeFrequency(item.frequency) }),
       el('div', { className: 'marks' }, [
-        markButton('done', 'Done', '✓︎'),
-        markButton('not_done', 'Not done', '✕︎'),
-        markButton('skipped', 'Skip', '↷︎')
+        markButton('done', T('mark.done'), '✓︎'),
+        markButton('not_done', T('mark.notdone'), '✕︎'),
+        markButton('skipped', T('mark.skip'), '↷︎')
       ])
     ]);
   }
 
   function dayHeading(date) {
     var today = D.today();
-    if (date === today) return 'Today';
-    if (date === D.addDays(today, -1)) return 'Yesterday';
-    if (date === D.addDays(today, 1)) return 'Tomorrow';
-    return WEEK_NAMES[D.weekdayOf(date)] + ' ' + date;
+    if (date === today) return T('day.today');
+    if (date === D.addDays(today, -1)) return T('day.yesterday');
+    if (date === D.addDays(today, 1)) return T('day.tomorrow');
+    return wd(D.weekdayOf(date)) + ' ' + date;
   }
 
   function stripLabel(date) {
-    return WEEK_NAMES[D.weekdayOf(date)] + ' ' + Number(date.slice(8, 10));
+    return wd(D.weekdayOf(date)) + ' ' + Number(date.slice(8, 10));
   }
 
   function renderStrip() {
@@ -134,7 +142,7 @@
         type: 'button',
         className: classes.join(' '),
         'aria-pressed': date === selectedDate,
-        'aria-label': WEEK_NAMES[D.weekdayOf(date)] + ' ' + date,
+        'aria-label': wd(D.weekdayOf(date)) + ' ' + date,
         text: stripLabel(date),
         onclick: function () {
           selectedDate = date;
@@ -155,16 +163,14 @@
       note.hidden = true;
       note.textContent = '';
     } else {
-      note.textContent = date > D.today()
-        ? "Future days can't be marked yet."
-        : "Past days can't be edited.";
+      note.textContent = date > D.today() ? T('note.future') : T('note.past');
       note.hidden = false;
     }
     renderStrip();
 
     var due = state.items.filter(function (i) { return S.isDue(i, date); });
     if (due.length === 0) {
-      list.appendChild(el('li', { className: 'empty', text: 'Nothing due on this day.' }));
+      list.appendChild(el('li', { className: 'empty', text: T('empty.today') }));
     }
     due.forEach(function (item) {
       list.appendChild(todayRow(item, date));
@@ -176,9 +182,9 @@
     var due = state.items.filter(function (i) { return S.isDue(i, t); });
     var open = due.filter(function (i) { return !has(i.history, t); }).length;
     var text;
-    if (due.length === 0) text = 'Nothing due today';
-    else if (open === 0) text = 'All done for today';
-    else text = open + (open === 1 ? ' item' : ' items') + ' left today';
+    if (due.length === 0) text = T('banner.none');
+    else if (open === 0) text = T('banner.done');
+    else text = I.plural('banner.left', open);
     $('banner').textContent = text;
   }
 
@@ -189,20 +195,20 @@
       ? [el('button', {
           type: 'button',
           className: 'btn-danger',
-          text: 'Delete permanently',
+          text: T('btn.delete'),
           onclick: function () { deleteItem(item); }
         })]
       : [
           el('button', {
             type: 'button',
             className: 'btn-ghost',
-            text: 'Edit',
+            text: T('btn.edit'),
             onclick: function () { openForm(item); }
           }),
           el('button', {
             type: 'button',
             className: 'btn-ghost',
-            text: 'Archive',
+            text: T('btn.archive'),
             onclick: function () { archiveItem(item); }
           })
         ];
@@ -223,25 +229,25 @@
     var archivedItems = state.items.filter(function (i) { return !!i.archivedDate; });
 
     if (activeItems.length === 0) {
-      active.appendChild(el('li', { className: 'empty', text: 'No routines yet. Create one with "New routine".' }));
+      active.appendChild(el('li', { className: 'empty', text: T('empty.items') }));
     }
     activeItems.forEach(function (item) { active.appendChild(itemRow(item, false)); });
 
     if (archivedItems.length === 0) {
-      archived.appendChild(el('li', { className: 'empty', text: 'Nothing archived.' }));
+      archived.appendChild(el('li', { className: 'empty', text: T('empty.archived') }));
     }
     archivedItems.forEach(function (item) { archived.appendChild(itemRow(item, true)); });
   }
 
   function archiveItem(item) {
-    if (!confirm('Archive "' + item.name + '"? It stops appearing from today on. Its history is kept.')) return;
+    if (!confirm(T('confirm.archive', { name: item.name }))) return;
     item.archivedDate = D.today();
     persist();
     render();
   }
 
   function deleteItem(item) {
-    if (!confirm('Delete "' + item.name + '" and its whole history? This cannot be undone.')) return;
+    if (!confirm(T('confirm.delete', { name: item.name }))) return;
     state.items = state.items.filter(function (i) { return i.id !== item.id; });
     persist();
     render();
@@ -249,13 +255,19 @@
 
   // ---- Form -------------------------------------------------------------
 
+  // Rebuilds the weekday chips in the current language, keeping what is ticked.
   function buildWeekdayChips() {
     var box = $('f-weekdays');
+    var ticked = Array.prototype.map.call(box.querySelectorAll('input:checked'), function (c) {
+      return Number(c.value);
+    });
     box.innerHTML = '';
     WEEK_ORDER.forEach(function (day) {
+      var input = el('input', { type: 'checkbox', value: day });
+      input.checked = ticked.indexOf(day) !== -1;
       box.appendChild(el('label', { className: 'chip' }, [
-        el('input', { type: 'checkbox', value: day }),
-        document.createTextNode(WEEK_NAMES[day])
+        input,
+        document.createTextNode(wd(day))
       ]));
     });
   }
@@ -285,10 +297,14 @@
     ]);
   }
 
+  function formTitle() {
+    $('form-title').textContent = editingId ? T('form.edit') : T('btn.new');
+  }
+
   function openForm(item) {
     editingId = item ? item.id : null;
     listView = currentView === 'form' ? listView : currentView;
-    $('form-title').textContent = item ? 'Edit routine' : 'New routine';
+    formTitle();
     $('f-name').value = item ? item.name : '';
     var f = item ? item.frequency : { type: 'daily' };
     $('f-type').value = f.type;
@@ -331,7 +347,7 @@
     event.preventDefault();
     var name = $('f-name').value.trim();
     if (!name) {
-      showFormError('Enter a name.');
+      showFormError(T('err.name'));
       return;
     }
     var frequency = readFrequency();
@@ -385,25 +401,25 @@
       try {
         data = JSON.parse(reader.result);
       } catch (e) {
-        backupMessage('The file is not valid JSON. Nothing was changed.');
+        backupMessage(T('backup.msg.json'));
         return;
       }
       var error = ST.validateBackup(data);
       if (error) {
-        backupMessage(error + ' Nothing was changed.');
+        backupMessage(T('backup.msg.invalid', { msg: error }));
         return;
       }
-      if (!confirm('Replace all current data with this backup? This cannot be undone.')) {
-        backupMessage('Import cancelled.');
+      if (!confirm(T('confirm.import'))) {
+        backupMessage(T('backup.msg.cancel'));
         return;
       }
       state = data;
       persist();
       render();
-      backupMessage('Backup imported.');
+      backupMessage(T('backup.msg.imported'));
     };
     reader.onerror = function () {
-      backupMessage('Could not read the file. Nothing was changed.');
+      backupMessage(T('backup.msg.read'));
     };
     reader.readAsText(file);
   }
@@ -446,7 +462,7 @@
   // From the form it goes to the Days view, after confirming if the form was edited.
   function onToggleClick() {
     if (currentView === 'form') {
-      if (formValues() !== formOpenedWith && !confirm('Discard unsaved changes?')) return;
+      if (formValues() !== formOpenedWith && !confirm(T('confirm.discard'))) return;
       editingId = null;
       showView('today');
       return;
@@ -472,7 +488,10 @@
   });
   setInterval(refresh, 60000);
 
-  // ---- Theme switch -----------------------------------------------------
+  // ---- Header panels: theme and language --------------------------------
+  // Each header button opens a panel of radio buttons. Arrow keys change the choice
+  // and apply it live, so the panel stays open. A pointer click or Enter confirms and
+  // closes it. Escape closes it. Only one panel is open at a time.
 
   var TH = ns.theme;
   var THEME_LABELS = {
@@ -482,8 +501,71 @@
     'solarized-light': 'Solarized Light',
     'solarized-dark': 'Solarized Dark'
   };
-  var themeBtn = $('theme-btn');
-  var themePanel = $('theme-panel');
+
+  var panels = [];
+
+  function choicePanel(name, button, panel, currentValue, choose) {
+    var api = {
+      isOpen: function () { return !panel.hidden; },
+      open: function () {
+        Array.prototype.forEach.call(panel.querySelectorAll('input[name="' + name + '"]'), function (r) {
+          r.checked = r.value === currentValue();
+        });
+        panels.forEach(function (p) { if (p !== api && p.isOpen()) p.close(false); });
+        panel.hidden = false;
+        button.setAttribute('aria-expanded', 'true');
+        var checked = panel.querySelector('input[name="' + name + '"]:checked');
+        if (checked) checked.focus();
+      },
+      close: function (returnFocus) {
+        panel.hidden = true;
+        button.setAttribute('aria-expanded', 'false');
+        if (returnFocus) button.focus();
+      }
+    };
+    button.addEventListener('click', function () {
+      if (api.isOpen()) api.close(true);
+      else api.open();
+    });
+    panel.addEventListener('change', function (event) {
+      if (event.target.name === name) choose(event.target.value);
+    });
+    panel.addEventListener('click', function (event) {
+      // Pointer clicks have detail > 0; arrow-key clicks have detail 0.
+      // This also covers a click on the radio that is already checked (no change event).
+      if (event.detail > 0 && event.target.name === name && api.isOpen()) {
+        choose(event.target.value);
+        api.close(true);
+      }
+    });
+    panel.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' && event.target.name === name) {
+        event.preventDefault();
+        choose(event.target.value);
+        api.close(true);
+      }
+    });
+    panels.push(api);
+    return api;
+  }
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') return;
+    var open = panels.filter(function (p) { return p.isOpen(); });
+    if (open.length === 0) return;
+    event.preventDefault();
+    open.forEach(function (p) { p.close(true); });
+  });
+
+  function storeOf() {
+    try {
+      return window.localStorage;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // ---- Theme ------------------------------------------------------------
 
   function currentTheme() {
     try {
@@ -494,33 +576,9 @@
   }
 
   function showThemeFooter(value) {
-    $('theme-footer').textContent = 'Theme: ' + THEME_LABELS[value];
+    $('theme-footer').textContent = T('footer.theme', { name: THEME_LABELS[value] });
   }
 
-  function checkThemeRadio(value) {
-    Array.prototype.forEach.call(themePanel.querySelectorAll('input[name="theme"]'), function (r) {
-      r.checked = r.value === value;
-    });
-  }
-
-  function openThemePanel() {
-    checkThemeRadio(currentTheme());
-    themePanel.hidden = false;
-    themeBtn.setAttribute('aria-expanded', 'true');
-    var checked = themePanel.querySelector('input[name="theme"]:checked');
-    if (checked) checked.focus();
-  }
-
-  function closeThemePanel(returnFocus) {
-    themePanel.hidden = true;
-    themeBtn.setAttribute('aria-expanded', 'false');
-    if (returnFocus) themeBtn.focus();
-  }
-
-  themeBtn.addEventListener('click', function () {
-    if (themePanel.hidden) openThemePanel();
-    else closeThemePanel(true);
-  });
   function chooseTheme(value) {
     value = TH.normalize(value);
     try {
@@ -531,35 +589,27 @@
     TH.apply(value);
     showThemeFooter(value);
   }
-  // Arrow keys change the selection and apply it live, so the panel stays open
-  // and the user can keep arrowing. A pointer click or Enter confirms and closes.
-  themePanel.addEventListener('change', function (event) {
-    chooseTheme(event.target.value);
-  });
-  themePanel.addEventListener('click', function (event) {
-    // Pointer clicks have detail > 0; arrow-key clicks have detail 0.
-    // This also covers a click on the radio that is already checked (no change event).
-    if (event.detail > 0 && event.target.name === 'theme' && !themePanel.hidden) {
-      chooseTheme(event.target.value);
-      closeThemePanel(true);
-    }
-  });
-  themePanel.addEventListener('keydown', function (event) {
-    if (event.key === 'Enter' && event.target.name === 'theme') {
-      event.preventDefault();
-      chooseTheme(event.target.value);
-      closeThemePanel(true);
-    }
-  });
-  document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape' && !themePanel.hidden) {
-      event.preventDefault();
-      closeThemePanel(true);
-    }
-  });
 
+  // ---- Language ---------------------------------------------------------
+
+  function chooseLanguage(value) {
+    I.write(storeOf(), value);   // a blocked store just means the choice lasts for this page view
+    I.set(value);
+    I.apply(document);
+    showThemeFooter(currentTheme());   // the footer label is translated too
+    formTitle();
+    buildWeekdayChips();
+    render();
+  }
+
+  var themeCtl = choicePanel('theme', $('theme-btn'), $('theme-panel'), currentTheme, chooseTheme);
+  var langCtl = choicePanel('lang', $('lang-btn'), $('lang-panel'), I.locale, chooseLanguage);
+
+  // ---- Start ------------------------------------------------------------
+
+  I.set(I.read(storeOf()));   // every dictionary is registered by now
+  I.apply(document);
   showThemeFooter(currentTheme());
-
   buildWeekdayChips();
   showView('today');
 })(window.RoutineOS = window.RoutineOS || {});

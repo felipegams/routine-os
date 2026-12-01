@@ -137,8 +137,8 @@ async function main() {
     {
       const { context, page, errors } = await newPage(browser);
       await saveRoutine(page, 'Weekly routine', 'weekly', async (p) => {
-        await p.click('#f-weekdays label:has-text("Mon") input');
-        await p.click('#f-weekdays label:has-text("Wed") input');
+        await p.click('#f-weekdays input[value="1"]');
+        await p.click('#f-weekdays input[value="3"]');
       });
       await saveRoutine(page, 'Every three', 'interval', async (p) => {
         await p.fill('#f-every', '3');
@@ -150,9 +150,9 @@ async function main() {
         })));
       const weekly = meta.find((m) => m.name === 'Weekly routine');
       const every = meta.find((m) => m.name === 'Every three');
-      record('weekly frequency is saved and shown', weekly && weekly.frequency === 'Mon, Wed',
+      record('weekly frequency is saved and shown', weekly && weekly.frequency === 'Seg, Qua',
         JSON.stringify(weekly));
-      record('interval frequency is saved and shown', every && every.frequency === 'Every 3 days',
+      record('interval frequency is saved and shown', every && every.frequency === 'A cada 3 dias',
         JSON.stringify(every));
       record('no page errors while saving', errors.length === 0, errors.join('; '));
       await context.close();
@@ -347,7 +347,7 @@ async function main() {
           focus: document.activeElement && document.activeElement.id,
         }));
         record('theme switch: ' + label + ' sets data-theme and saves', got.attr === attr && got.stored === value, JSON.stringify(got));
-        record('theme switch: footer reads Theme: ' + label, got.footer === 'Theme: ' + label, got.footer);
+        record('theme switch: footer reads Theme: ' + label, got.footer === 'Tema: ' + label, got.footer);
         record('theme switch: ' + label + ' closes the panel and focuses the button', got.hidden && got.focus === 'theme-btn', JSON.stringify(got));
       }
 
@@ -361,7 +361,7 @@ async function main() {
         attr: document.documentElement.getAttribute('data-theme'),
         footer: document.getElementById('theme-footer').textContent,
       }));
-      record('theme switch: choice persists after reload', reloaded.attr === 'dark' && reloaded.footer === 'Theme: Dark', JSON.stringify(reloaded));
+      record('theme switch: choice persists after reload', reloaded.attr === 'dark' && reloaded.footer === 'Tema: Dark', JSON.stringify(reloaded));
 
       // Keyboard.
       await page.focus('#theme-btn');
@@ -393,6 +393,52 @@ async function main() {
       await page.click('#tab-items');
       record('theme switch: Routines toggle still works', !before && open && (await page.isVisible('#view-today')));
       record('theme switch: no page errors', errors.length === 0, errors.join('; '));
+      await context.close();
+    }
+
+    // 8b. Language switch: header button, panel, texts, persistence.
+    {
+      const { context, page, errors } = await newPage(browser);
+      await saveRoutine(page, 'Lang seed', 'daily');
+      const dataBefore = await page.evaluate(() => localStorage.getItem('routine-os:v1'));
+      const box = await page.locator('#lang-btn').boundingBox();
+      // Rounded: Firefox reports 43.99998 for a 44px box at a fractional x in the header grid.
+      record('language switch: button is at least 44x44', box && Math.round(box.width) >= 44 && Math.round(box.height) >= 44, JSON.stringify(box));
+      record('language switch: default is pt-BR',
+        (await page.evaluate(() => document.documentElement.lang)) === 'pt-BR' && (await page.textContent('#btn-new')) === 'Nova rotina');
+      const noScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+      await page.click('#lang-btn');
+      record('language switch: button opens the panel',
+        (await page.isVisible('#lang-panel')) && (await page.getAttribute('#lang-btn', 'aria-expanded')) === 'true');
+      record('language switch: no horizontal scroll with the panel open at 360px', await noScroll());
+      await page.click('input[name="lang"][value="en"]');
+      const got = await page.evaluate(() => ({
+        lang: document.documentElement.lang,
+        stored: localStorage.getItem('routine-os:lang'),
+        tab: document.getElementById('tab-items').textContent,
+        btnNew: document.getElementById('btn-new').textContent,
+        footer: document.getElementById('theme-footer').textContent,
+        hidden: document.getElementById('lang-panel').hidden,
+        focus: document.activeElement && document.activeElement.id,
+      }));
+      record('language switch: English changes the texts', got.tab === 'Routines' && got.btnNew === 'New routine' && /^Theme: /.test(got.footer), JSON.stringify(got));
+      record('language switch: html lang becomes en and the choice is saved', got.lang === 'en' && got.stored === 'en', JSON.stringify(got));
+      record('language switch: panel closes and focus returns to the button', got.hidden && got.focus === 'lang-btn', JSON.stringify(got));
+      record('language switch: routine-os:v1 is byte-identical', (await page.evaluate(() => localStorage.getItem('routine-os:v1'))) === dataBefore);
+      await page.reload();
+      const reloaded = await page.evaluate(() => ({
+        lang: document.documentElement.lang,
+        tab: document.getElementById('tab-items').textContent,
+      }));
+      record('language switch: choice persists after reload', reloaded.lang === 'en' && reloaded.tab === 'Routines', JSON.stringify(reloaded));
+      await page.click('#lang-btn');
+      await page.click('input[name="lang"][value="pt-BR"]');
+      const back = await page.evaluate(() => ({
+        lang: document.documentElement.lang,
+        tab: document.getElementById('tab-items').textContent,
+      }));
+      record('language switch: switching back to pt-BR works', back.lang === 'pt-BR' && back.tab === 'Rotinas', JSON.stringify(back));
+      record('language switch: no page errors', errors.length === 0, errors.join('; '));
       await context.close();
     }
 
@@ -435,15 +481,18 @@ async function main() {
         const box = (sel) => document.querySelector(sel).getBoundingClientRect();
         const title = box('.app-header h1');
         const theme = box('#theme-btn');
+        const lang = box('#lang-btn');
         const tab = box('#tab-items');
         const centre = (r) => r.top + r.height / 2;
         const header = { left: title.left, right: tab.right };
         const main = { left: box('#day-strip').left, right: box('#day-strip').right };
         const panel = { left: box('#theme-panel').left, right: box('#theme-panel').right };
         return {
-          centres: [centre(title), centre(theme), centre(tab)],
+          centres: [centre(title), centre(theme), centre(lang), centre(tab)],
           themeWidth: theme.width,
           themeHeight: theme.height,
+          langWidth: lang.width,
+          langHeight: lang.height,
           header,
           main,
           panel,
@@ -455,6 +504,8 @@ async function main() {
         JSON.stringify(layout.centres));
       record('tablet 768: theme button is at least 44x44',
         layout.themeWidth >= 44 && layout.themeHeight >= 44, `${layout.themeWidth}x${layout.themeHeight}`);
+      record('tablet 768: language button is at least 44x44',
+        Math.round(layout.langWidth) >= 44 && Math.round(layout.langHeight) >= 44, `${layout.langWidth}x${layout.langHeight}`);
       const lefts = [layout.header.left, layout.main.left, layout.panel.left];
       const rights = [layout.header.right, layout.main.right, layout.panel.right];
       record('tablet 768: left edges of header, main and theme panel within 1px', spread(lefts) <= 1,
@@ -492,9 +543,12 @@ async function main() {
       const layout = await page.evaluate(() => {
         const box = (sel) => document.querySelector(sel).getBoundingClientRect();
         const theme = box('#theme-btn');
+        const lang = box('#lang-btn');
         return {
           themeWidth: theme.width,
           themeHeight: theme.height,
+          langWidth: lang.width,
+          langHeight: lang.height,
           header: { left: box('.app-header h1').left, right: box('#tab-items').right },
           main: { left: box('#day-strip').left, right: box('#day-strip').right },
           panel: { left: box('#theme-panel').left, right: box('#theme-panel').right },
@@ -503,6 +557,8 @@ async function main() {
       const spread = (values) => Math.max(...values) - Math.min(...values);
       record('desktop 1280: theme button is at least 44x44',
         layout.themeWidth >= 44 && layout.themeHeight >= 44, `${layout.themeWidth}x${layout.themeHeight}`);
+      record('desktop 1280: language button is at least 44x44',
+        Math.round(layout.langWidth) >= 44 && Math.round(layout.langHeight) >= 44, `${layout.langWidth}x${layout.langHeight}`);
       record('desktop 1280: left edges of header, main and theme panel within 1px',
         spread([layout.header.left, layout.main.left, layout.panel.left]) <= 1, JSON.stringify(layout));
       record('desktop 1280: right edges of header, main and theme panel within 1px',
